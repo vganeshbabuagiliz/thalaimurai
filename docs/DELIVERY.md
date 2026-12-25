@@ -1,0 +1,53 @@
+# Delivery, daily commits and social updates
+
+Owner requested implementation and daily commits on 25 December 2026 IST. Repository: https://github.com/vganeshbabuagiliz/thalaimurai.git . Build work starts under that instruction; official web rules were checked on 25 December 2026: https://www.sarvam.ai/year-end-hackathon . Daily commit cutoff and final submission details still require Discord confirmation. The existing planning gate specifies 25 December kickoff; do not fabricate kickoff evidence.
+
+## Daily routine (25–30 December, subject to official deadline)
+
+1. Implement the next P0 slice and test it. Keep exact TH IDs in commit summaries.
+2. Record completed behavior, test evidence, limitations and blockers in STATUS.md.
+3. Make a meaningful commit that day using the actual timestamp. Several commits are fine; empty commits, backdating and automatic fabricated progress are not.
+4. Prepare a brief social post with a synthetic-data screenshot or demo clip, what actually works, what is next, and the official tags @SarvamAI and @SarvamForDevs and #SarvamYearEndHackathon.
+5. Owner publishes or explicitly authorizes publishing. Record the public URL, platform, date/time and associated commit after publication. Never expose real family data, tokens or keys.
+
+Daily commits require active development on each day. No future commits, reminders or automatic social publication are configured by this document. Local commits are not proof of a public contribution; push when the owner instructs, and confirm whether the competition requires public visibility.
+
+## Build sequence
+
+| Date IST | Target (not a completion claim) |
+|---|---|
+| 25 Dec | TH-01–03/TH-13 foundation; provider and AGE feasibility checks |
+| 26 Dec | TH-04–07 invitations and real Tamil/English interview |
+| 27 Dec | TH-08–11 provenance, conflict-aware synthesis and native graph |
+| 28 Dec | TH-10/12/14 follow-up, private QR and deletion propagation |
+| 29 Dec | All-P0 integration, mobile/accessibility and demo evidence |
+| 30 Dec | Final verification and owner-authorized submission by confirmed cutoff |
+
+## Social draft — day 1 (not published)
+
+Building Thalaimurai: “Every object has a story.” For the Call Family More track, we're creating a private family museum where an heirloom becomes a reason to ask a relative what they remember.
+
+Today's first foundation includes museum creation and private draft object context, with the approved Sepia & Sandstone interface. Automated checks cover family access boundaries and viewer restrictions. Live sign-in, voice interviews and source-linked stories are the next steps; this is an early build, not the finished experience.
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
+
+[Add a verified screenshot and the repository URL after pushing the reviewed code to the public repository.]
+
+## Publication record
+
+No posts published by this agent. No scoring/points verified. Add real publication links here after posting.
+
+## Verified competition checklist — official site, checked 25 Dec 2026
+
+- Keep the GitHub repo public and commit daily; organizers inspect actual Sarvam usage and distinct commit days.
+- Share progress, tag @SarvamAI and @SarvamForDevs, and include #SarvamYearEndHackathon. The form accepts X, LinkedIn, Instagram, Threads, YouTube, Facebook, Bluesky, Reddit, Medium, DEV or Hashnode links.
+- Submit each social URL once through “Add a social post” with the registered email. Points follow review, not merely publishing.
+- Send project progress through “Send a leaderboard update” with the registration email and public repository. Do not claim Sarvam products before real integration exists.
+- The leaderboard contributes 10% of final score; judges review submissions for the other 90%. Product feedback can receive +10 points once for genuine detailed feedback.
+- Final submission instructions are separate from leaderboard updates and are shared on Discord before Dec 30. Do not treat a leaderboard update as submission.
+
+Source: https://www.sarvam.ai/year-end-hackathon . No points, form submissions, social publication or public push have been claimed for this build.
+
+## Identity recommendation (pending owner decision)
+
+Recommend Auth0 managed OIDC with Google sign-in for curators/viewers; optional email OTP can be evaluated separately. Contributors remain accountless through scoped invitations. This is a recommendation, not provider approval or an account/configuration change. Official references: https://auth0.com/docs/authenticate/identity-providers/social-identity-providers/google and https://auth0.com/docs/authenticate/passwordless/authentication-methods/email-otp .

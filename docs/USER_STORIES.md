@@ -1,0 +1,84 @@
+# Thalaimurai — User stories and acceptance criteria
+Version 0.1 | 23 December 2026 | Owner-approved 24 December 2026 | P0 mandatory, P1 optional
+
+Each story has a stable ID. Acceptance criteria are testable. Implementation started 25 December 2026 under owner instruction. STATUS.md records current partial progress; no story is complete until all acceptance criteria pass.
+
+## Epic A — Museum and exhibits
+### TH-01 [P0] Private museum
+As a curator, I want to create a private museum so my family can safely preserve memories.
+- Given authenticated curator, creating a museum shows its gallery and stable ID.
+- An unauthenticated or different-family user cannot access its API, media or detail.
+### TH-02 [P0] Capture object
+As a curator, I want to photograph/upload an object with its title and optional context.
+- Valid image upload produces an exhibit and preview; invalid/oversized upload provides actionable error.
+- Object identity is curator-confirmed; no invented people or facts.
+### TH-03 [P0] Supporting evidence
+As a curator, I can attach a supporting image or permitted document to an exhibit.
+- Evidence appears with its source label; separate museum access enforced.
+- Failed attachment does not lose the main exhibit.
+
+## Epic B — Investigation and invitations
+### TH-04 [P0] Generate relevant questions
+As a curator, I want AI-generated questions based on the object to uncover its story.
+- Real Sarvam generation returns 3–5 relevant editable questions from available context.
+- Unknown dates/identities are framed as questions; timeout allows retry.
+### TH-05 [P0] Invite relative
+As a curator, I want a scoped shareable link for a specific exhibit/question.
+- Link opens a mobile-friendly contributor screen without requiring full sign-up.
+- Expired, revoked, altered or wrong-exhibit tokens cannot access or submit; invitation can be copied.
+- No personal information is encoded in the URL.
+### TH-06 [P0] Accessible voice interview
+As a contributor, I want to hear and answer a question in Tamil or English.
+- Language can be selected; question audio produced with Bulbul; text equivalent remains available.
+- Consent is required before recording; permission denial allows clear retry or text response.
+- Recording can be stopped, previewed, replaced and submitted, with upload error feedback.
+### TH-07 [P0] Transcribe and review
+As a contributor, I want to review what I said before it becomes a family story.
+- Saaras returns transcript for a real test recording; user can correct it before approval.
+- Original audio and corrected transcript remain separately labeled and associated with contributor.
+- API failure preserves the recording securely and allows retry.
+
+## Epic C — Memory synthesis
+### TH-08 [P0] Evidence-backed story
+As a curator, I want a draft narrative connected to contributions.
+- Sarvam-generated draft links each factual claim to at least one source or marks it unknown.
+- Curator can review/edit/approve; no automatically published draft.
+- Approved exhibit supports source playback; claims absent from evidence are removed or flagged.
+### TH-09 [P0] Multiple perspectives
+As a relative, I want different recollections to remain visible.
+- Two accounts can attach to one object; contradictory dates stay separate and are flagged unresolved.
+- No automatic selection of one account as true.
+### TH-10 [P0] Next memory quest
+As a curator, I want one unanswered question that motivates another family conversation.
+- An unresolved question and rationale are shown from existing contributions.
+- Suggested person must be named in available evidence or selected manually by curator.
+- Curator can create a new invitation; submitting next contribution refreshes related draft and gaps.
+### TH-11 [P0] Explore evidence graph
+As a viewer, I want to see object/person/place/event links.
+- Relationships reflect source-linked claims; unresolved relations visually differentiated.
+- Selecting a relation shows evidence and a readable non-graph representation; private access enforced.
+
+## Epic D — Exhibit access
+### TH-12 [P0] QR exhibit
+As a curator, I want a QR for a physical object.
+- QR encodes a stable exhibit URL without PII or permanent secret.
+- Scanning on another device resolves correct exhibit for authorized viewers; unauthorized users see access prompt only.
+### TH-13 [P0] PWA experience
+As a family user, I want to access the museum from mobile and desktop without app store installation.
+- Core flows work at mobile viewport and desktop; secure camera/mic permission states handled.
+- App has valid manifest, icons and documented install steps for supported browsers; no required installation.
+### TH-14 [P0] Consent and deletion
+As a contributor, I want control over my story.
+- Consent recorded before recording; user can request/delete their own contribution via authorized flow.
+- Original and derived artifacts/graph claims are removed or marked pending regeneration as appropriate; no lingering private public access.
+- Tests cover cross-family access and revoked contribution links.
+
+## Optional stories
+- TH-15 [P1] OCR supporting document with review and source reference.
+- TH-16 [P1] Translated story and synthetic narration clearly labeled; original retained.
+- TH-17 [P1] Additional regional language after validating support.
+- TH-18 [P1] Filterable family timeline and printable QR labels.
+- TH-19 [P1] Offline capture queue only with explicit privacy safeguards.
+
+## Definition of done
+Acceptance criteria tested with evidence; real Sarvam integrations distinguished from mocks; access control, consent and error paths tested; mobile UI checked; README and STATUS.md updated; no secrets/private data in repo. P0 first. Public repo and actual daily commits after official kickoff, with user authorization.
