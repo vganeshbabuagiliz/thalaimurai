@@ -65,6 +65,8 @@ Production OIDC provider, Azure configuration/budget/least-privilege runtime ide
 - Web dependency audit after the test-runner update: zero reported vulnerabilities. Local-only Azurite 3.38.0 tooling still reports seven moderate upstream advisories; it is bound to loopback, uses synthetic data, and is not a deployment dependency. No forced major dependency overrides applied.
 - Existing system/shared/cloud databases and services were not changed. Native phone camera/microphone/installation, live managed identity and cloud integrations remain unverified as described above.
 
-## Publication blocker
+## Publication and next selected story
 
-The local TH-01/TH-02/TH-13 follow-up is complete and committed. Automatic approval review rejected the attempted public push because the commit includes intentionally hardcoded development credentials and related auth details; it requires explicit owner approval to publish those values to this GitHub repository. The remote was not changed by this follow-up. Preserve the default-off/loopback guards and obtain that specific publication approval before pushing. This does not block local use or tests.
+The owner explicitly approved publishing the development credentials and commit 2f75d72. The push succeeded to origin/main; the earlier automatic approval blocker is resolved for those values and this repository. Development guards remain unchanged.
+
+TH-01 and TH-02 are development-functional and locally verified, with release checks still open as listed above. TH-03 supporting evidence is selected for today's next implementation slice; docs/TH03_PLAN.md records the ordered work and acceptance gate. This planning update does not claim TH-03 is implemented.
