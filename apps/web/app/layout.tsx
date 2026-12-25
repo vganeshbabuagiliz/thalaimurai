@@ -4,6 +4,12 @@ export const metadata: Metadata = {
   title: "Thalaimurai · Every object has a story",
   description: "A private museum of your family's objects and memories.",
   manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Thalaimurai",
+  },
+  icons: { apple: "/icon-192.png" },
 };
 export default function Layout({
   children,

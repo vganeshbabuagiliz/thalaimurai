@@ -63,3 +63,16 @@ class Asset(Base):
     blob_key: Mapped[str] = mapped_column(String(500), unique=True)
     mime: Mapped[str] = mapped_column(String(100))
     source_label: Mapped[str] = mapped_column(String(160))
+    preview_blob_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    byte_size: Mapped[int | None] = mapped_column(nullable=True)
+    checksum: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class CaptureRequest(Base):
+    __tablename__ = "capture_requests"
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id"], ["exhibits.museum_id", "exhibits.id"]),)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    request_key: Mapped[str] = mapped_column(String(36), primary_key=True)
+    museum_id: Mapped[str] = mapped_column(String(36))
+    exhibit_id: Mapped[str] = mapped_column(String(36))
+    fingerprint: Mapped[str] = mapped_column(String(64))

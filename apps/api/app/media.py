@@ -1,0 +1,119 @@
+"""Private original images and metadata-free display derivatives."""
+from io import BytesIO
+import warnings
+
+from azure.core.exceptions import AzureError
+from azure.storage.blob import BlobServiceClient, ContentSettings
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
+Image.MAX_IMAGE_PIXELS = 20_000_000
+FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
+
+
+class MediaUnavailable(Exception):
+    pass
+
+
+class AzureImageStore:
+    def __init__(self, connection_string, container):
+        if not connection_string:
+            raise MediaUnavailable("Private image storage is not configured.")
+        try:
+            self.service = BlobServiceClient.from_connection_string(connection_string)
+            self.container = self.service.get_container_client(container)
+            if self.container.get_container_properties().get("public_access"):
+                raise MediaUnavailable("Image storage must be private.")
+        except (AzureError, ValueError) as exc:
+            raise MediaUnavailable("Private image storage is unavailable.") from exc
+
+    def put(self, key, content, mime):
+        try:
+            self.container.upload_blob(key, content, overwrite=False, content_settings=ContentSettings(content_type=mime, cache_control="no-store"))
+        except AzureError as exc:
+            raise MediaUnavailable("The image could not be saved. Please try again.") from exc
+
+    def get(self, key):
+        try:
+            return self.container.download_blob(key).readall()
+        except AzureError as exc:
+            raise MediaUnavailable("The image is unavailable. Please try again.") from exc
+
+    def delete(self, key):
+        try:
+            self.container.delete_blob(key)
+        except AzureError as exc:
+            raise MediaUnavailable("Image cleanup needs a retry.") from exc
+
+
+def prepare_image(raw, declared_mime):
+    if not raw or len(raw) > MAX_IMAGE_BYTES:
+        raise ValueError("Choose a JPEG, PNG or WebP image up to 10 MB.")
+    if declared_mime not in FORMATS.values():
+        raise ValueError("Choose a JPEG, PNG or WebP image. Other file types are not supported.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(BytesIO(raw)) as check:
+                if FORMATS.get(check.format) != declared_mime:
+                    raise ValueError("This file's contents do not match its image type.")
+                if getattr(check, "n_frames", 1) != 1:
+                    raise ValueError("Choose a still photograph rather than an animated image.")
+                check.verify()
+            with Image.open(BytesIO(raw)) as source:
+                oriented = ImageOps.exif_transpose(source)
+                oriented.thumbnail((1600, 1600))
+                # Fresh pixels avoid copying EXIF, GPS, text chunks or other metadata.
+                preview = Image.new("RGB", oriented.size, "white")
+                if oriented.mode in ("RGBA", "LA") or "transparency" in oriented.info:
+                    rgba = oriented.convert("RGBA")
+                    preview.paste(rgba, mask=rgba.getchannel("A"))
+                else:
+                    preview.paste(oriented.convert("RGB"))
+                output = BytesIO()
+                preview.save(output, "JPEG", quality=88)
+                return output.getvalue()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise ValueError("This image could not be opened safely. Try a different photograph.") from exc
+
+
+class CaptureBodyLimit:
+    """Bound multipart bodies before FastAPI spools an uploaded file."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("method") != "POST" or not scope.get("path", "").endswith("/capture"):
+            return await self.app(scope, receive, send)
+        from starlette.responses import JSONResponse
+        limit = MAX_IMAGE_BYTES + 64 * 1024
+        headers = dict(scope.get("headers", []))
+        length = headers.get(b"content-length", b"0")
+        try:
+            too_large = int(length) > limit
+        except ValueError:
+            too_large = True
+        data = bytearray()
+        if not too_large:
+            while True:
+                message = await receive()
+                if message["type"] == "http.disconnect":
+                    return
+                part = message.get("body", b"")
+                if len(data) + len(part) > limit:
+                    too_large = True
+                    break
+                data.extend(part)
+                if not message.get("more_body", False):
+                    break
+        if too_large:
+            response = JSONResponse({"code": "image_too_large", "message": "Choose an image up to 10 MB.", "retryable": False}, status_code=413, headers={"Cache-Control": "no-store"})
+            return await response(scope, receive, send)
+        sent = False
+        async def replay():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": bytes(data), "more_body": False}
+            return await receive()
+        await self.app(scope, replay, send)

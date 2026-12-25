@@ -2,46 +2,80 @@
 
 Every object has a story. A private, mobile-first family museum for the Sarvam Year-End Hackathon's Call Family More track.
 
-## Current build
+## Current development slice — TH-01 / TH-02 / TH-13
 
-First P0 foundation: Next.js museum UI, managed OIDC login integration, private museum creation, curator-confirmed exhibit context, tenant/role filtering, CSRF checks, database migration and PWA manifest. This is **partial TH-01/TH-02/TH-13**, not a finished P0 release. No fake login, sample family history or simulated AI is presented as real.
+Working local flow: fixed development sign-in → create private museum → choose/capture an object photograph → confirm context → save → private image gallery/detail → sign out. Azure Blob SDK stores the original and a metadata-free display preview. Upload retries use idempotency keys. Cross-family access, viewer restrictions, session revocation and CSRF remain enforced.
 
-Photo/media upload, viewer enrollment, contributor invitations, recording, Sarvam adapters, provenance/story approval, native AGE traversal, QR, deletion and full browser verification remain to build. AGE stays the approved graph engine; there is no relational graph fallback.
+**Development sign-in is a deliberately hardcoded local test account, not a live identity integration.** It requires `APP_ENV=development`, `DEV_AUTH_ENABLED=1` and an HTTP loopback PUBLIC_ORIGIN; invalid combinations fail startup. Disabling it rejects previously issued development sessions too. Production OIDC remains implemented but provider configuration/live verification is deferred at the owner's request.
 
-## Local setup
+## Start locally on Windows
 
-Use Node 22+ and Python 3.12. Copy `.env.example` to `apps/api/.env`, fill a random session secret and your dedicated development PostgreSQL URL. Keep secrets out of Git. Choose/configure a managed OIDC provider with callback `http://localhost:3000/api/v1/auth/callback`; set its discovery URL/client credentials in the API env file. No production/shared infrastructure changes are included.
+Prerequisites: Node 22+, Python 3.12, PostgreSQL binaries (default `C:\Program Files\PostgreSQL\18\bin`; override `POSTGRES_BIN`). Existing system PostgreSQL databases are not used or changed.
 
-From `apps/api`:
-
-```powershell
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.lock.txt
-.venv\Scripts\python -m alembic upgrade head
-.venv\Scripts\python -m uvicorn app.main:create_app --factory --reload --port 8000
-```
-
-From `apps/web`:
+First install the dependencies:
 
 ```powershell
-npm ci
-npm run dev
+# From the repository root
+python -m venv apps/api/.venv
+apps/api/.venv/Scripts/python -m pip install -r apps/api/requirements.lock.txt
+npm.cmd ci --prefix tools
+npm.cmd ci --prefix apps/web
+apps/api/.venv/Scripts/python tools/local_services.py
 ```
 
-Open `http://localhost:3000`. Next.js proxies `/api` to FastAPI. API_ORIGIN optionally overrides `http://127.0.0.1:8000`. For deployment, PUBLIC_ORIGIN must be the browser's HTTPS origin; secure cookies are automatic outside loopback. Database tables are created by Alembic, never at API startup. Do not run migrations against a shared server without authorization. Extension provisioning is a separate controlled step, still pending.
+The script initializes only `.local/postgres` at `127.0.0.1:55439`, starts the Azure Blob emulator at `127.0.0.1:10039`, and writes an ignored `apps/api/.env` with generated local secrets. It preserves an existing `.env`. Local services/credentials/data are development-only and must not be deployed. No shared/cloud server is modified. Keep synthetic data in this fixed-account environment. Stop project PostgreSQL with `pg_ctl -D .local/postgres -w stop` using the configured binary; the emulator process can be stopped by its exact project command line (do not kill unrelated Node processes).
+
+Start the API from `apps/api`:
+
+```powershell
+.venv/Scripts/python -m alembic upgrade head
+.venv/Scripts/python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --reload-dir app
+```
+
+In another terminal, from `apps/web`:
+
+```powershell
+npm.cmd run dev
+```
+
+Open **http://127.0.0.1:3000** (match PUBLIC_ORIGIN exactly). Fixed development credentials:
+
+- Username: `curator@thalaimurai.local`
+- Password: `thalaimurai-dev`
+
+The form pre-fills these values. The signed-in development banner stays visible. An optional synthetic local gallery example can be created with `apps/api/.venv/Scripts/python tools/seed_local.py` from the root.
+
+## Photograph capture and privacy
+
+Use camera requests browser permission only after you press it; close/cancel stops or ignores the stream, including a late permission response. Permission denial or unavailable devices leave file upload available. Choose JPEG, PNG or WebP up to 10 MiB. Invalid, mismatched, animated, oversized or unsafe images are rejected. Form text and selected image are retained for retry where the browser session allows.
+
+Original bytes remain private. Display images are orientation-corrected, resized and re-encoded without EXIF/GPS metadata. The browser receives authorized API image URLs, never permanent Blob URLs. Anonymous, cross-family, revoked and inappropriate viewer access are denied. There is no private service-worker cache.
+
+## Optional installation
+
+The app works without installation. Use **Install help** in the header for guidance. Chrome/Edge on Android or desktop: browser menu → Install app / Add to Home screen when offered. Safari on iPhone/iPad: Share → Add to Home Screen → Add. Browser/version support varies. Real phone installation and live-device camera capture are still verification tasks; a valid manifest alone is not evidence of device testing. Private content needs a connection.
 
 ## Verification
 
 ```powershell
-# apps/api, with dependencies installed
-python -m pytest -q
+# apps/api
+.venv/Scripts/python -m pytest -q -o tmp_path_retention_count=0 --basetemp=.test-tmp
 # apps/web
-npm run typecheck
-npm run build
+npm.cmd test
+npm.cmd run typecheck
+npm.cmd run build
+# repository root, after local services + migrations
+apps/api/.venv/Scripts/python tools/verify_local.py
 ```
 
-Tests use synthetic records and SQLite only for fast access-control checks. They do not establish PostgreSQL/AGE compatibility, live OIDC behavior, Sarvam integration or real-device accessibility. No private data is stored in a service worker; none is installed in this foundation.
+API unit tests use synthetic SQLite fixtures; UI unit tests simulate camera permissions and storage failures. `verify_local.py` uses real isolated PostgreSQL and the Azure Blob SDK against private Azurite; its temporary exhibits/blobs are cleaned up. Evidence is saved to ignored `.local/integration-verification.json`. This is not live Azure/OIDC/AGE/Sarvam verification.
 
-## Delivery and competition
+## Remaining P0 work
 
-Follow `docs/DELIVERY.md` for genuine daily commits and evidence-backed social drafts. Never backdate commits or claim unverified competition points. Push/publication requires the owner's instruction. Requirements and approved decisions are in `docs/`; work order is TH-01–TH-14 before optional P1.
+TH-03 supporting evidence attachments; TH-04–07 invitations and real Sarvam interview; TH-08–12 provenance-aware stories, conflicts, native AGE graph, quests, authorized viewer enrollment and QR; TH-14 consent and source-aware deletion. AGE remains approved and unprovisioned, with no relational-graph fallback. TH-13 microphone lifecycle verification follows the TH-06 interview implementation. Managed OIDC, real Azure deployment, native phone capture/install and complete accessibility verification remain release gates.
+
+For deployment, use real private Blob configuration, a dedicated least-privilege PostgreSQL role, controlled migrations, HTTPS PUBLIC_ORIGIN, a random session secret and managed OIDC. Set `DEV_AUTH_ENABLED=0`; do not deploy local-service credentials. Shared server or AGE extension changes require the approvals in ARCHITECTURE.md.
+
+## Competition delivery
+
+See docs/DELIVERY.md for meaningful daily commits, official social tags and evidence-backed drafts. No backdated/empty progress commits, automatic posts or claimed points. The initial foundation was pushed as `2873533` under owner authorization; deployment, posts and submissions remain separate actions.

@@ -1,9 +1,19 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
+import CaptureForm, { type CapturedExhibit } from "./components/capture-form";
 
 type Museum = { id: string; title: string; role: string };
-type Exhibit = { id: string; title: string; context: string; status: string };
-type Person = { display_name: string; csrf_token: string };
+type Exhibit = CapturedExhibit;
+type AuthOptions = {
+  development_login: boolean;
+  oidc_login: boolean;
+  csrf_token: string;
+};
+type Person = {
+  display_name: string;
+  csrf_token: string;
+  development: boolean;
+};
 
 async function api<T>(path: string, csrf?: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
@@ -29,6 +39,8 @@ async function api<T>(path: string, csrf?: string, body?: unknown): Promise<T> {
 
 export default function Home() {
   const [person, setPerson] = useState<Person | null>(null);
+  const [authOptions, setAuthOptions] = useState<AuthOptions | null>(null);
+  const [installHelp, setInstallHelp] = useState(false);
   const [museums, setMuseums] = useState<Museum[]>([]);
   const [selected, setSelected] = useState("");
   const [exhibits, setExhibits] = useState<Exhibit[]>([]);
@@ -42,13 +54,20 @@ export default function Home() {
     setLoading(true);
     setError("");
     try {
+      setAuthOptions(await api<AuthOptions>("/auth/options"));
       const me = await api<Person>("/me");
       setPerson(me);
       const list = await api<Museum[]>("/museums");
       setMuseums(list);
       setSelected(list[0]?.id || "");
     } catch (e) {
-      if (e instanceof Error && e.message !== "signed-out") setError(e.message);
+      if (e instanceof Error && e.message === "signed-out") {
+        setPerson(null);
+        setMuseums([]);
+        setExhibits([]);
+        setSelected("");
+        setActive(null);
+      } else if (e instanceof Error) setError(e.message);
     } finally {
       setLoading(false);
     }
@@ -78,38 +97,38 @@ export default function Home() {
       ignore = true;
     };
   }, [selected]);
-  async function submit(
-    event: FormEvent<HTMLFormElement>,
-    kind: "museum" | "exhibit",
-  ) {
+  async function createMuseum(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
+    const data = new FormData(event.currentTarget);
     setBusy(true);
     setError("");
     try {
-      if (kind === "museum") {
-        const museum = await api<Museum>("/museums", person?.csrf_token, {
-          title: data.get("title"),
-        });
-        setMuseums([...museums, museum]);
-        setSelected(museum.id);
-      } else {
-        const exhibit = await api<Exhibit>(
-          `/museums/${selected}/exhibits`,
-          person?.csrf_token,
-          {
-            title: data.get("title"),
-            context: data.get("context"),
-            identity_confirmed: data.get("confirmed") === "on",
-          },
-        );
-        setExhibits([exhibit, ...exhibits]);
-        setAdding(false);
-        setActive(exhibit);
-      }
+      const museum = await api<Museum>("/museums", person?.csrf_token, {
+        title: data.get("title"),
+      });
+      setMuseums([...museums, museum]);
+      setSelected(museum.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function developmentSignin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      await api("/auth/dev", authOptions?.csrf_token, {
+        username: data.get("username"),
+        password: data.get("password"),
+      });
+      await load();
+    } catch {
+      setError(
+        "Development sign-in failed. Check the displayed development credentials and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -121,6 +140,12 @@ export default function Home() {
           தலைமுறை<span>THALAIMURAI</span>
         </a>
         <span className="private">Private family museum</span>
+        <button
+          className="quiet install-button"
+          onClick={() => setInstallHelp(!installHelp)}
+        >
+          Install help
+        </button>
         {person && (
           <button
             className="quiet"
@@ -132,6 +157,7 @@ export default function Home() {
                 setExhibits([]);
                 setActive(null);
                 setSelected("");
+                setAuthOptions(await api<AuthOptions>("/auth/options"));
               } catch {
                 setError("Sign-out failed. Please try again.");
               }
@@ -142,6 +168,39 @@ export default function Home() {
         )}
       </header>
       <main id="main">
+        {person?.development && (
+          <p className="dev-banner" role="status">
+            Development access · fixed test account · use synthetic objects only
+          </p>
+        )}
+        {installHelp && (
+          <aside
+            className="panel install-help"
+            aria-label="Install Thalaimurai"
+          >
+            <h2>Keep your museum close</h2>
+            <p>
+              Installation is optional. The same address works in your browser.
+            </p>
+            <ul>
+              <li>
+                Android / desktop Chrome or Edge: open the browser menu and
+                choose “Install app” or “Add to Home screen” when available.
+              </li>
+              <li>
+                iPhone / iPad Safari: use Share, then “Add to Home Screen” and
+                “Add”.
+              </li>
+            </ul>
+            <p className="muted">
+              A connection is needed for private photographs and stories. This
+              app does not keep an offline copy of your family media.
+            </p>
+            <button className="quiet" onClick={() => setInstallHelp(false)}>
+              Close install help
+            </button>
+          </aside>
+        )}
         <div aria-live="polite">
           {loading && <p className="notice">Opening your museum…</p>}
         </div>
@@ -165,9 +224,49 @@ export default function Home() {
               The lamp that lit a celebration. A letter kept for decades.
               Discover what your family remembers, in their own words.
             </p>
-            <a className="button" href="/api/v1/auth/login">
-              Open your family museum <span aria-hidden="true">↗</span>
-            </a>
+            {authOptions?.development_login ? (
+              <form className="panel dev-login" onSubmit={developmentSignin}>
+                <h2>Development sign-in</h2>
+                <p className="muted">
+                  Fixed local test account. Use synthetic objects only.
+                </p>
+                <label>
+                  Username
+                  <input
+                    name="username"
+                    type="email"
+                    required
+                    defaultValue="curator@thalaimurai.local"
+                    autoComplete="username"
+                  />
+                </label>
+                <label>
+                  Password
+                  <input
+                    name="password"
+                    type="password"
+                    required
+                    defaultValue="thalaimurai-dev"
+                    autoComplete="current-password"
+                  />
+                </label>
+                <p className="muted">
+                  Dev credentials: curator@thalaimurai.local / thalaimurai-dev
+                </p>
+                <button disabled={busy}>
+                  {busy ? "Signing in…" : "Sign in for development"}
+                </button>
+              </form>
+            ) : authOptions?.oidc_login ? (
+              <a className="button" href="/api/v1/auth/login">
+                Open your family museum <span aria-hidden="true">↗</span>
+              </a>
+            ) : (
+              <p className="notice">
+                Sign-in is not configured. See the local setup in the project
+                README.
+              </p>
+            )}
             <p className="muted">
               A private space for your family. Sign in to begin.
             </p>
@@ -192,7 +291,7 @@ export default function Home() {
                 </div>
                 {selected && curator && !adding && !active && (
                   <button onClick={() => setAdding(true)}>
-                    Add object context <span aria-hidden="true">＋</span>
+                    Add object <span aria-hidden="true">＋</span>
                   </button>
                 )}
               </div>
@@ -214,7 +313,7 @@ export default function Home() {
               {!selected ? (
                 <form
                   className="panel form"
-                  onSubmit={(e) => void submit(e, "museum")}
+                  onSubmit={(e) => void createMuseum(e)}
                 >
                   <h2>Create your private museum</h2>
                   <p>
@@ -236,55 +335,16 @@ export default function Home() {
                   </button>
                 </form>
               ) : adding ? (
-                <form
-                  className="panel form"
-                  onSubmit={(e) => void submit(e, "exhibit")}
-                >
-                  <p className="eyebrow">NEW EXHIBIT · CONTEXT FIRST</p>
-                  <h2>What does your family remember?</h2>
-                  <p className="notice">
-                    Image capture and private media upload are coming in the
-                    next build. You can save the object's context now.
-                  </p>
-                  <label>
-                    Object name
-                    <input
-                      name="title"
-                      required
-                      maxLength={160}
-                      autoFocus
-                      placeholder="A brass lamp, an old photograph…"
-                    />
-                  </label>
-                  <label>
-                    What you already know{" "}
-                    <span className="muted">(optional)</span>
-                    <textarea
-                      name="context"
-                      maxLength={5000}
-                      rows={5}
-                      placeholder="Include only details you can confirm. It's okay to leave questions unanswered."
-                    />
-                  </label>
-                  <label className="check">
-                    <input type="checkbox" name="confirmed" required />I confirm
-                    this object description. Uncertain details are marked as
-                    uncertain.
-                  </label>
-                  <div className="actions">
-                    <button disabled={busy}>
-                      {busy ? "Saving…" : "Save object context"}
-                    </button>
-                    <button
-                      type="button"
-                      className="quiet"
-                      disabled={busy}
-                      onClick={() => setAdding(false)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
+                <CaptureForm
+                  museumId={selected}
+                  csrf={person.csrf_token}
+                  onCancel={() => setAdding(false)}
+                  onSaved={(item) => {
+                    setExhibits([item, ...exhibits]);
+                    setAdding(false);
+                    setActive(item);
+                  }}
+                />
               ) : active ? (
                 <article className="panel story">
                   <button className="quiet" onClick={() => setActive(null)}>
@@ -295,6 +355,13 @@ export default function Home() {
                       ? "Published"
                       : "Draft · private"}
                   </p>
+                  {active.cover_asset_id && (
+                    <img
+                      className="detail-photo"
+                      src={`/api/v1/assets/${active.cover_asset_id}/content`}
+                      alt={active.title}
+                    />
+                  )}
                   <h2>What we know so far</h2>
                   <p className="preserve">
                     {active.context ||
@@ -304,8 +371,8 @@ export default function Home() {
                   <h2>The next chapter</h2>
                   <p>
                     Invitations, voice interviews, source-linked stories and
-                    evidence exploration are planned P0 features. This build
-                    saves your object context.
+                    evidence exploration are planned P0 features. Your object
+                    photograph and confirmed context are saved privately.
                   </p>
                 </article>
               ) : !loading && exhibits.length === 0 ? (
@@ -325,7 +392,7 @@ export default function Home() {
                   </p>
                   {curator && (
                     <button onClick={() => setAdding(true)}>
-                      Add the first object context
+                      Add the first object
                     </button>
                   )}
                 </section>
@@ -337,9 +404,18 @@ export default function Home() {
                       key={item.id}
                       onClick={() => setActive(item)}
                     >
-                      <div className="exhibit-art" aria-hidden="true">
-                        ✧
-                      </div>
+                      {item.cover_asset_id ? (
+                        <img
+                          className="exhibit-photo"
+                          src={`/api/v1/assets/${item.cover_asset_id}/content`}
+                          alt={item.title}
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="exhibit-art" aria-hidden="true">
+                          ✧
+                        </div>
+                      )}
                       <div className="exhibit-copy">
                         <span className="badge">
                           {item.status === "published" ? "Published" : "Draft"}

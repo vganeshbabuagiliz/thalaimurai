@@ -8,3 +8,6 @@ httpx==0.28.1
 itsdangerous==2.2.0
 python-dotenv==1.0.1
 pytest==9.0.2
+azure-storage-blob==12.28.0
+Pillow==12.1.0
+python-multipart==0.0.22

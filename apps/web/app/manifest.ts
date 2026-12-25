@@ -4,6 +4,8 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Thalaimurai",
     short_name: "Thalaimurai",
     description: "Every object has a story.",
+    id: "/",
+    scope: "/",
     start_url: "/",
     display: "standalone",
     background_color: "#F4EBDB",

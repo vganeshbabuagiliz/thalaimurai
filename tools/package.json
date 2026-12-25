@@ -1,0 +1,7 @@
+{
+  "name": "thalaimurai-local-services",
+  "private": true,
+  "devDependencies": {
+    "azurite": "3.38.0"
+  }
+}

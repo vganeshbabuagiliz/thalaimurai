@@ -1,5 +1,5 @@
 # Thalaimurai — Project status
-As of 25 Dec 2026 (IST) | Phase: P0 implementation — first foundation
+As of 25 Dec 2026 (IST) | Phase: P0 implementation — local sign-in and object capture
 Owner: Ganesh Babu V
 
 ## Completed (owner confirmed)
@@ -20,42 +20,51 @@ Owner: Ganesh Babu V
 - UI_UX_DESIGN.md v1.0 and Thalaimurai_Wireframes.pdf: 24 screen specifications, all 14 P0 user stories mapped, 12 PDF pages; full baseline owner-approved. Static planning only.
 - Static token-pair contrast checks passed; real application accessibility and runtime testing remain pending.
 
-## Implementation milestone — 25 December 2026 IST
+## Current milestone — TH-01 / TH-02 / TH-13, 25 December 2026 IST
 
-Owner authorized P0 development in C:\dev\personal\thalaimurai and supplied https://github.com/vganeshbabuagiliz/thalaimurai.git . Remote was empty when inspected; local main was initialized and origin configured. Daily local commits are authorized. Public push, deployment, posts and submissions have not been authorized/executed.
+Owner requested fixed development sign-in and completion of pending work in these three stories. This explicitly authorizes a local development authentication exception; managed OIDC remains the production architecture. Initial commit `2873533` was pushed to origin/main under the owner's earlier “Push to git” instruction.
 
-### Implemented, partially complete stories
-
-- TH-01: managed OIDC integration (provider configuration pending), private museum creation/listing, tenant membership checks, viewer/curator visibility and server-revocable one-hour sessions. CSRF/origin checks for mutations; no-store API headers.
-- TH-02: curator-confirmed draft object title/context and private detail/gallery. Image upload/capture/validation is not implemented, so TH-02 is not complete.
-- TH-13: Next.js/TypeScript Sepia & Sandstone welcome, gallery, create-museum and object-context forms; responsive layout; PWA manifest/icons and keyboard focus styles. No service worker or private offline cache. Real-device PWA installation, full accessibility, recording and camera tests remain pending.
-- PostgreSQL-targeted SQLAlchemy model and Alembic migration for identities, revocable sessions, museums, memberships, exhibits and asset metadata. No automatic schema creation at startup. AGE remains approved but unprovisioned; no graph fallback implemented.
-- README, secret-free environment template, dependency lockfiles and docs/DELIVERY.md. Superseded proposal headers and AGENTS architecture note reconciled with existing owner approvals.
+| Story | Implemented and verified locally | Remaining release verification |
+|---|---|---|
+| TH-01 | Fixed local curator sign-in, private museum creation/gallery, server-revocable sessions, CSRF/origin protection, membership and viewer boundaries | Real managed OIDC provider/configuration/live callback deferred by owner; no production authentication completion claim |
+| TH-02 | Camera/file controls, required photograph + context confirmation, private original and metadata-free preview, gallery/detail images, size/type/content validation, upload rollback/retry and deduplication | Native real-phone camera capture and live Azure validation remain pending |
+| TH-13 | Mobile/desktop museum/capture UI, camera denied/pending/cancel recovery, manifest/icons/Apple metadata, install help and no private offline cache | Native phone installation, actual-device camera, full accessibility/Tamil review; microphone lifecycle accompanies TH-06 |
 
 ### Verification evidence
 
-- Automated API tests use only synthetic SQLite records. Final command/results recorded below after verification; they cover anonymous/cross-family denial, viewer draft/write restrictions, CSRF, manual identity confirmation, immediate membership revocation, sign-out and old-cookie replay denial.
-- TypeScript check and production Next.js build passed on 25 December. Final post-refinement results recorded below.
-- Browser inspected welcome at default desktop size and 390/320 CSS px. No horizontal overflow observed on those welcome views; this does not verify signed-in flows or full WCAG compliance.
-- npm install reported zero known vulnerabilities at install time. This is not a complete security review.
+- API automated tests: **20 passed** (one upstream Starlette/AnyIO deprecation warning). Covers default-off/production-rejected dev auth, CSRF/origin/credentials, old dev sessions rejected after disabling the feature, expired/revoked sessions, cross-family and viewer API/media denial, original preservation and preview metadata stripping, invalid/oversized images, upload rollback/retry and idempotency, migrations.
+- UI unit tests: **5 passed** for denied camera, cancelled pending permissions/late-stream cleanup, missing-photo text preservation, upload failure/retry and unsupported files. Dependency update prompted a final rerun; see final command record below.
+- Real local integration: separate PostgreSQL cluster on 127.0.0.1:55439 plus Azure Blob SDK/private Azurite on 127.0.0.1:10039 passed sign-in → museum → multipart photo → original preservation → private preview → gallery/detail → sign-out denial. Synthetic integration records/blobs removed; evidence `.local/integration-verification.json` ignored by Git.
+- Browser: fixed-account sign-in, museum creation, required-photo error retains input, install help, 390/320px signed-in layouts without horizontal overflow, persisted synthetic gallery/detail and loaded private 800×600 image verified. Camera permission cancellation also observed. In-app file-chooser automation stalled; do not claim complete browser camera/upload E2E or real hardware verification. Unit tests and API/Blob integration cover the upload path separately.
+- TypeScript and production Next.js build passed before final recovery refinements; final checks recorded below. No live OIDC, Azure cloud, AGE, Sarvam or native-device installation verification.
 
-### Still pending / next work
+### Development configuration
 
-1. Owner identity-provider choice; recommendation Auth0 + Google in DELIVERY.md. Configure and test real OIDC callback before claiming TH-01 done.
-2. Dedicated development PostgreSQL and private Blob configuration; verify Apache AGE compatibility/native traversal and pgvector feasibility with the approved infrastructure process. No shared-server changes or restart performed.
-3. Complete TH-02/03 media capture, MIME/size validation and private authorized media access; then TH-04–07 real Sarvam generation/TTS/STT and scoped invitations.
-4. Implement TH-08–12 source-linked synthesis, conflicts, current-revision approval, native AGE graph/list, follow-up quest, viewer enrollment and access-controlled QR.
-5. Complete TH-14 consent and provenance-aware deletion; verify all P0 acceptance criteria end-to-end on mobile/desktop before optional work.
-6. Make actual daily commits during active work, prepare truthful social updates, and record published URLs. Official public-repo/tagging/form rules verified and recorded in DELIVERY.md; no competition points or future commit automation claimed.
+Fixed local credentials: curator@thalaimurai.local / thalaimurai-dev. Dev login requires APP_ENV=development, DEV_AUTH_ENABLED=1 and an HTTP loopback PUBLIC_ORIGIN. Default is disabled; production/nonlocal combinations fail startup and disabling it rejects existing development sessions. The UI displays a development banner. Use only synthetic objects. Generated local secrets, database and emulator files are ignored.
+
+No existing shared/system database was modified or restarted. Isolated local PostgreSQL uses its own project data directory and credentials. AGE/pgvector provisioning remains pending for the approved graph slice; no graph fallback added. The Blob emulator exercises Azure APIs locally and is not a live Azure deployment.
+
+### Next work
+
+1. TH-03 supporting image/PDF evidence; media policy and real-device validation.
+2. TH-04–07 real Sarvam questions/TTS/STT, scoped invitations, consent and transcript review.
+3. TH-08–12 source-linked claims/conflicts/story approval, native AGE graph/list, quests, separate viewer enrollment and private QR.
+4. TH-14 source-aware deletion plus full P0 integration/accessibility/device release checks.
+5. Retain real daily commits, current social drafts and official post-link submission records. No posts, leaderboard submissions, points or cloud deployment claimed.
 
 ## Open operational decisions
 
-OIDC provider/tenant, Azure accounts/region/budget and safe development database, Sarvam endpoint/credits/retention verification, media/retention policy, final localized copy, signed-in usability/accessibility and organizer final deadline details. This milestone does not imply production readiness or completed P0 stories.
+Production OIDC provider, Azure configuration/budget/least-privilege runtime identity, AGE compatibility and controlled provisioning, Sarvam endpoint/credits/retention, media retention/deletion policy, real-device/browser checks, localized consent/copy, organizer final submission details.
 
-## Verified commands — 25 December 2026 IST
+## Final verification record — 25 December 2026 IST
 
-- API: `.venv\Scripts\python -m pytest -q -o tmp_path_retention_count=0 --basetemp=.test-tmp` — **7 passed**, one upstream Starlette/AnyIO deprecation warning.
-- Web: `npm run typecheck` — passed.
-- Web: `npm run build` — passed (Next.js 16.5.3); welcome, not-found and manifest routes generated.
-- Browser: welcome at desktop/default, 390px and 320px; no horizontal overflow on tested views. Development-only React eval requirement was accommodated in development CSP; production does not enable unsafe-eval.
-- No live OIDC, PostgreSQL, AGE, Blob, Sarvam or authenticated browser end-to-end verification performed.
+- API: `.venv/Scripts/python -m pytest -q -o tmp_path_retention_count=0 --basetemp=.test-tmp` — 20 passed, one upstream deprecation warning.
+- UI: `npm.cmd test` — 5 passed on the patched Vitest 5.1.2 test runner.
+- Web: `npm.cmd run typecheck` and `npm.cmd run build` — passed.
+- Integration: `tools/verify_local.py` — passed using isolated PostgreSQL and the private Azure Blob emulator; temporary integration records/blobs cleaned up.
+- Web dependency audit after the test-runner update: zero reported vulnerabilities. Local-only Azurite 3.38.0 tooling still reports seven moderate upstream advisories; it is bound to loopback, uses synthetic data, and is not a deployment dependency. No forced major dependency overrides applied.
+- Existing system/shared/cloud databases and services were not changed. Native phone camera/microphone/installation, live managed identity and cloud integrations remain unverified as described above.
+
+## Publication blocker
+
+The local TH-01/TH-02/TH-13 follow-up is complete and committed. Automatic approval review rejected the attempted public push because the commit includes intentionally hardcoded development credentials and related auth details; it requires explicit owner approval to publish those values to this GitHub repository. The remote was not changed by this follow-up. Preserve the default-off/loopback guards and obtain that specific publication approval before pushing. This does not block local use or tests.

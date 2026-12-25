@@ -51,3 +51,14 @@ Source: https://www.sarvam.ai/year-end-hackathon . No points, form submissions, 
 ## Identity recommendation (pending owner decision)
 
 Recommend Auth0 managed OIDC with Google sign-in for curators/viewers; optional email OTP can be evaluated separately. Contributors remain accountless through scoped invitations. This is a recommendation, not provider approval or an account/configuration change. Official references: https://auth0.com/docs/authenticate/identity-providers/social-identity-providers/google and https://auth0.com/docs/authenticate/passwordless/authentication-methods/email-otp .
+
+
+## Day 1 follow-up social draft — not published
+
+Thalaimurai now has a working local object-capture flow: create a private museum, save an object photograph with confirmed context, and revisit it in the gallery. Original images stay private; display previews strip photo metadata. Access and retry tests are passing against a separate local PostgreSQL database and Azure Blob emulator.
+
+For development, sign-in currently uses a clearly labeled fixed test account. Live managed login, real Sarvam interviews and the evidence-backed story flow are still ahead.
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
+
+[Add the reviewed commit link and a synthetic-data screenshot after the follow-up is pushed. No social post or points submission made.]

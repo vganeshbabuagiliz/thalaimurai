@@ -7,16 +7,22 @@ from urllib.parse import urlparse
 
 from authlib.integrations.starlette_client import OAuth
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi import Depends, FastAPI, HTTPException, Request, File, Form, UploadFile
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.middleware.sessions import SessionMiddleware
 
-from .models import AuthSession, Exhibit, Membership, Museum, User
+from .models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum, User, new_id
+from .media import AzureImageStore, CaptureBodyLimit, MAX_IMAGE_BYTES, MediaUnavailable, prepare_image
 
 load_dotenv()
+
+
+class DevLoginInput(BaseModel):
+    username: str = Field(max_length=120)
+    password: str = Field(max_length=120)
 
 
 class MuseumInput(BaseModel):
@@ -43,9 +49,10 @@ class ExhibitOutput(BaseModel):
     title: str
     context: str
     status: str
+    cover_asset_id: str | None = None
 
 
-def create_app(database_url=None, session_secret=None, public_origin=None):
+def create_app(database_url=None, session_secret=None, public_origin=None, image_store=None):
     database_url = database_url or os.environ.get("DATABASE_URL")
     session_secret = session_secret or os.environ.get("SESSION_SECRET", "")
     origin = (public_origin or os.environ.get("PUBLIC_ORIGIN", "http://localhost:3000")).rstrip("/")
@@ -54,6 +61,9 @@ def create_app(database_url=None, session_secret=None, public_origin=None):
     parsed = urlparse(origin)
     if parsed.scheme != "https" and parsed.hostname not in ("localhost", "127.0.0.1"):
         raise RuntimeError("PUBLIC_ORIGIN must use HTTPS outside loopback development")
+    dev_auth = os.environ.get("DEV_AUTH_ENABLED") == "1"
+    if dev_auth and (os.environ.get("APP_ENV") != "development" or parsed.scheme != "http" or parsed.hostname not in ("localhost", "127.0.0.1")):
+        raise RuntimeError("Development sign-in requires APP_ENV=development and an HTTP loopback PUBLIC_ORIGIN")
     engine = create_engine(database_url, pool_pre_ping=True)
     sessions = sessionmaker(engine, expire_on_commit=False)
 
@@ -65,6 +75,8 @@ def create_app(database_url=None, session_secret=None, public_origin=None):
     app = FastAPI(title="Thalaimurai", lifespan=lifespan)
     app.state.engine = engine
     app.state.sessions = sessions
+    app.state.image_store = image_store
+    app.add_middleware(CaptureBodyLimit)
     app.add_middleware(SessionMiddleware, secret_key=session_secret, session_cookie="thalaimurai_session", https_only=parsed.scheme == "https", same_site="lax", max_age=3600)
     oauth = OAuth()
     discovery = os.environ.get("OIDC_DISCOVERY_URL")
@@ -96,7 +108,7 @@ def create_app(database_url=None, session_secret=None, public_origin=None):
         if expires.tzinfo is None:
             expires = expires.replace(tzinfo=timezone.utc)
         user = session.get(User, auth_session.user_id) if expires > datetime.now(timezone.utc) else None
-        if not user:
+        if not user or (user.issuer == "urn:thalaimurai:development" and not dev_auth):
             raise HTTPException(401, "Sign in to access your private museum.")
         return user
 
@@ -105,7 +117,7 @@ def create_app(database_url=None, session_secret=None, public_origin=None):
     def mutation(request: Request):
         expected = request.session.get("csrf")
         supplied = request.headers.get("X-CSRF-Token", "")
-        if request.headers.get("origin") != origin or not expected or not secrets.compare_digest(expected, supplied):
+        if request.headers.get("origin") != origin or not expected or not secrets.compare_digest(expected.encode(), supplied.encode()):
             raise HTTPException(403, "Refresh this page and try again.")
 
     def membership(session, museum_id, user_id, curator=False):
@@ -113,6 +125,50 @@ def create_app(database_url=None, session_secret=None, public_origin=None):
         if not member or member.status != "active" or (curator and member.role != "curator"):
             raise HTTPException(404, "This private resource is unavailable.")
         return member
+
+    def start_session(request, session, user):
+        old_id = request.session.get("auth_id", "")
+        old = session.get(AuthSession, sha256(old_id.encode()).hexdigest()) if old_id else None
+        if old:
+            session.delete(old)
+        raw_id = secrets.token_urlsafe(32)
+        session.add(AuthSession(id=sha256(raw_id.encode()).hexdigest(), user_id=user.id, expires_at=datetime.now(timezone.utc) + timedelta(hours=1)))
+        session.commit()
+        request.session.clear()
+        request.session.update(auth_id=raw_id, csrf=secrets.token_urlsafe(32))
+
+    def serialize_exhibit(session, item):
+        asset = session.scalar(select(Asset).where(Asset.museum_id == item.museum_id, Asset.exhibit_id == item.id, Asset.preview_blob_key.is_not(None)))
+        return {"id": item.id, "museum_id": item.museum_id, "title": item.title, "context": item.context, "status": item.status, "cover_asset_id": asset.id if asset else None}
+
+    def storage():
+        if app.state.image_store is None:
+            app.state.image_store = AzureImageStore(os.environ.get("AZURE_STORAGE_CONNECTION_STRING"), os.environ.get("AZURE_STORAGE_CONTAINER", "thalaimurai-private"))
+        return app.state.image_store
+
+    @app.exception_handler(MediaUnavailable)
+    async def media_error(request, exc):
+        return JSONResponse({"code": "storage_unavailable", "message": str(exc), "retryable": True}, status_code=503)
+
+    @app.get("/api/v1/auth/options")
+    def auth_options(request: Request):
+        if "csrf" not in request.session:
+            request.session["csrf"] = secrets.token_urlsafe(32)
+        return {"development_login": dev_auth, "oidc_login": bool(discovery), "csrf_token": request.session["csrf"]}
+
+    @app.post("/api/v1/auth/dev", dependencies=[Depends(mutation)])
+    def dev_login(request: Request, data: DevLoginInput, session: Session = Depends(db)):
+        if not dev_auth:
+            raise HTTPException(404, "This resource is unavailable.")
+        if not secrets.compare_digest(data.username.encode(), b"curator@thalaimurai.local") or not secrets.compare_digest(data.password.encode(), b"thalaimurai-dev"):
+            raise HTTPException(401, "Check the development username and password.")
+        user = session.scalar(select(User).where(User.issuer == "urn:thalaimurai:development", User.subject == "fixed-curator"))
+        if not user:
+            user = User(issuer="urn:thalaimurai:development", subject="fixed-curator", display_name="Development curator")
+            session.add(user)
+            session.flush()
+        start_session(request, session, user)
+        return {"signed_in": True, "mode": "development"}
 
     @app.get("/api/health")
     def health():
@@ -140,22 +196,14 @@ def create_app(database_url=None, session_secret=None, public_origin=None):
             user = User(issuer=info["iss"], subject=info["sub"], display_name=str(info.get("name", "Family member"))[:120])
             session.add(user)
             session.commit()
-        old_id = request.session.get("auth_id", "")
-        old = session.get(AuthSession, sha256(old_id.encode()).hexdigest()) if old_id else None
-        if old:
-            session.delete(old)
-        raw_id = secrets.token_urlsafe(32)
-        session.add(AuthSession(id=sha256(raw_id.encode()).hexdigest(), user_id=user.id, expires_at=datetime.now(timezone.utc) + timedelta(hours=1)))
-        session.commit()
-        request.session.clear()
-        request.session.update(auth_id=raw_id, csrf=secrets.token_urlsafe(32))
+        start_session(request, session, user)
         return RedirectResponse("/")
 
     @app.get("/api/v1/me")
     def me(request: Request, user: User = Depends(actor)):
         if "csrf" not in request.session:
             request.session["csrf"] = secrets.token_urlsafe(32)
-        return {"id": user.id, "display_name": user.display_name, "csrf_token": request.session["csrf"]}
+        return {"id": user.id, "display_name": user.display_name, "csrf_token": request.session["csrf"], "development": user.issuer == "urn:thalaimurai:development"}
 
     @app.post("/api/v1/auth/signout", dependencies=[Depends(mutation)])
     def signout(request: Request, session: Session = Depends(db)):
@@ -187,7 +235,7 @@ def create_app(database_url=None, session_secret=None, public_origin=None):
         query = select(Exhibit).where(Exhibit.museum_id == museum_id)
         if member.role != "curator":
             query = query.where(Exhibit.status == "published")
-        return session.scalars(query.order_by(Exhibit.created_at.desc())).all()
+        return [serialize_exhibit(session, item) for item in session.scalars(query.order_by(Exhibit.created_at.desc())).all()]
 
     @app.post("/api/v1/museums/{museum_id}/exhibits", status_code=201, response_model=ExhibitOutput, dependencies=[Depends(mutation)])
     def create_exhibit(museum_id: str, data: ExhibitInput, user: User = Depends(actor), session: Session = Depends(db)):
@@ -197,7 +245,7 @@ def create_app(database_url=None, session_secret=None, public_origin=None):
         exhibit = Exhibit(museum_id=museum_id, title=data.title, context=data.context)
         session.add(exhibit)
         session.commit()
-        return exhibit
+        return serialize_exhibit(session, exhibit)
 
     @app.get("/api/v1/exhibits/{exhibit_id}", response_model=ExhibitOutput)
     def exhibit(exhibit_id: str, user: User = Depends(actor), session: Session = Depends(db)):
@@ -207,6 +255,71 @@ def create_app(database_url=None, session_secret=None, public_origin=None):
         member = membership(session, item.museum_id, user.id)
         if member.role != "curator" and item.status != "published":
             raise HTTPException(404, "This private resource is unavailable.")
-        return item
+        return serialize_exhibit(session, item)
+
+    @app.post("/api/v1/museums/{museum_id}/exhibits/capture", status_code=201, response_model=ExhibitOutput, dependencies=[Depends(mutation)])
+    def capture(request: Request, museum_id: str, title: str = Form(..., min_length=1, max_length=160), context: str = Form("", max_length=5000), identity_confirmed: bool = Form(...), image: UploadFile = File(...), user: User = Depends(actor), session: Session = Depends(db)):
+        membership(session, museum_id, user.id, curator=True)
+        if not title.strip() or not identity_confirmed:
+            raise HTTPException(422, "Enter an object name and confirm its description.")
+        raw = image.file.read(MAX_IMAGE_BYTES + 1)
+        if len(raw) > MAX_IMAGE_BYTES:
+            raise HTTPException(413, "Choose an image up to 10 MB.")
+        try:
+            preview = prepare_image(raw, image.content_type)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        request_key = request.headers.get("Idempotency-Key", "")
+        try:
+            from uuid import UUID
+            request_key = str(UUID(request_key))
+        except ValueError:
+            raise HTTPException(400, "Refresh the object form before trying again.")
+        import json
+        fingerprint = sha256(json.dumps([museum_id, title.strip(), context, sha256(raw).hexdigest()]).encode()).hexdigest()
+        existing = session.get(CaptureRequest, (user.id, request_key))
+        if existing:
+            if existing.fingerprint != fingerprint or existing.museum_id != museum_id:
+                raise HTTPException(409, "This upload request was already used. Open a new object form.")
+            return serialize_exhibit(session, session.get(Exhibit, existing.exhibit_id))
+        store = storage()
+        item = Exhibit(id=new_id(), museum_id=museum_id, title=title.strip(), context=context)
+        asset_id = new_id()
+        original_key = f"{museum_id}/{item.id}/{asset_id}/original"
+        preview_key = f"{museum_id}/{item.id}/{asset_id}/preview.jpg"
+        stored_keys = []
+        try:
+            store.put(original_key, raw, image.content_type)
+            stored_keys.append(original_key)
+            store.put(preview_key, preview, "image/jpeg")
+            stored_keys.append(preview_key)
+            session.add(item)
+            session.flush()
+            session.add(Asset(id=asset_id, museum_id=museum_id, exhibit_id=item.id, blob_key=original_key, preview_blob_key=preview_key, mime=image.content_type, source_label="Original object photograph", byte_size=len(raw), checksum=sha256(raw).hexdigest()))
+            session.add(CaptureRequest(user_id=user.id, request_key=request_key, museum_id=museum_id, exhibit_id=item.id, fingerprint=fingerprint))
+            session.commit()
+        except Exception:
+            session.rollback()
+            cleanup_failed = False
+            for key in stored_keys:
+                try:
+                    store.delete(key)
+                except MediaUnavailable:
+                    cleanup_failed = True
+            if cleanup_failed:
+                raise MediaUnavailable("The image was not saved to an exhibit. Private storage cleanup needs an administrator retry.")
+            raise MediaUnavailable("The object could not be saved. Your form is unchanged; please try again.")
+        return serialize_exhibit(session, item)
+
+    @app.get("/api/v1/assets/{asset_id}/content")
+    def image_content(asset_id: str, user: User = Depends(actor), session: Session = Depends(db)):
+        asset = session.get(Asset, asset_id)
+        if not asset or not asset.preview_blob_key:
+            raise HTTPException(404, "This private resource is unavailable.")
+        member = membership(session, asset.museum_id, user.id)
+        item = session.get(Exhibit, asset.exhibit_id)
+        if not item or item.museum_id != asset.museum_id or (member.role != "curator" and item.status != "published"):
+            raise HTTPException(404, "This private resource is unavailable.")
+        return Response(storage().get(asset.preview_blob_key), media_type="image/jpeg", headers={"Content-Disposition": 'inline; filename="object-preview.jpg"'})
 
     return app
