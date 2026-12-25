@@ -1,5 +1,5 @@
 # Thalaimurai — Project status
-As of 25 Dec 2026 (IST) | Phase: P0 implementation — local sign-in and object capture
+As of 25 Dec 2026 (IST) | Phase: P0 implementation — TH-03 supporting evidence verified locally
 Owner: Ganesh Babu V
 
 ## Completed (owner confirmed)
@@ -20,7 +20,29 @@ Owner: Ganesh Babu V
 - UI_UX_DESIGN.md v1.0 and Thalaimurai_Wireframes.pdf: 24 screen specifications, all 14 P0 user stories mapped, 12 PDF pages; full baseline owner-approved. Static planning only.
 - Static token-pair contrast checks passed; real application accessibility and runtime testing remain pending.
 
-## Current milestone — TH-01 / TH-02 / TH-13, 25 December 2026 IST
+## Latest milestone — TH-03 supporting evidence, 25 December 2026 IST
+
+Status: implemented and acceptance criteria verified in the local development environment. Production cloud/native-device gates remain open for the project; this is not a production release claim.
+
+- Curators can attach optional JPEG/PNG/WebP images up to 10 MiB or static, unencrypted PDFs up to 15 MiB / 200 pages to an existing exhibit. Source labels persist and appear with image previews or download-only PDF entries. No OCR or fact extraction added.
+- Originals remain in private Blob storage. Image previews strip metadata; PDFs are checked for structure and rejected when encrypted, malformed, overly complex, or containing recognized action/script/form/embedded-file structures. These format checks are not an antivirus or malware-free guarantee. Downloads use attachment/no-store/nosniff/sandbox headers and fixed filenames.
+- Evidence remains curator-review-only in this slice, including on published exhibits. Anonymous, cross-family, revoked membership and viewer reads/writes are denied. Publication/source selection belongs to TH-08. No public media URLs.
+- Assets explicitly distinguish cover/support; migration backfills previous photographs as covers. Attachment creation/retry never updates the main exhibit or its cover. Idempotency, bounded multipart requests, validation, partial-upload cleanup and retained form state support recovery.
+- UI offers optional attachment, source label, file limits, cancel/skip by continuing without attachments, status/error/retry and list recovery. Mobile styling follows the approved baseline. The web proxy body buffer permits the configured PDF size while the API enforces tighter per-file limits.
+
+### TH-03 verification
+
+- API: **35 passed** (one upstream deprecation warning). Includes the prior regression suite plus image/PDF success, source labels, private access, invalid/mismatched/active/encrypted/oversized files, unchanged cover/context on failures, idempotent retry and populated-schema cover backfill.
+- UI: **9 passed** across capture and evidence components. Evidence cases cover saved PDF/download-only display, failed upload retaining label/file with retry, invalid files/cancel, and list failure/recovery.
+- Final verification after display/focus refinements: npm.cmd test (9 passed), npm.cmd run typecheck and npm.cmd run build all passed.
+- Real isolated PostgreSQL + private Azure Blob emulator integration passed supporting image/PDF upload, source persistence, original downloads, retry deduplication, unchanged main exhibit/cover, and sign-out denial. Temporary integration files/rows are cleaned up; timestamped evidence remains in ignored .local/integration-verification.json.
+- Browser: synthetic image/PDF source labels, loaded 320×240 supporting preview, PDF download link, missing-file error preserving source label, cancel, and 390/320px reflow without horizontal overflow verified. Full native file-picker/phone and real Azure verification remain pending; do not describe this as native-device end-to-end evidence.
+
+### Next selected dependency
+
+TH-04 real Sarvam question generation is next. Do not start optional OCR or other P1 work. Local synthetic examples and dev authentication remain clearly labeled. No social publication, points submission or cloud deployment performed.
+
+## Earlier foundation milestone — TH-01 / TH-02 / TH-13, 25 December 2026 IST
 
 Owner requested fixed development sign-in and completion of pending work in these three stories. This explicitly authorizes a local development authentication exception; managed OIDC remains the production architecture. Initial commit `2873533` was pushed to origin/main under the owner's earlier “Push to git” instruction.
 
@@ -46,7 +68,7 @@ No existing shared/system database was modified or restarted. Isolated local Pos
 
 ### Next work
 
-1. TH-03 supporting image/PDF evidence; media policy and real-device validation.
+1. TH-03 supporting image/PDF evidence implemented locally; retain media-policy and real-device/cloud release checks.
 2. TH-04–07 real Sarvam questions/TTS/STT, scoped invitations, consent and transcript review.
 3. TH-08–12 source-linked claims/conflicts/story approval, native AGE graph/list, quests, separate viewer enrollment and private QR.
 4. TH-14 source-aware deletion plus full P0 integration/accessibility/device release checks.
@@ -56,7 +78,7 @@ No existing shared/system database was modified or restarted. Isolated local Pos
 
 Production OIDC provider, Azure configuration/budget/least-privilege runtime identity, AGE compatibility and controlled provisioning, Sarvam endpoint/credits/retention, media retention/deletion policy, real-device/browser checks, localized consent/copy, organizer final submission details.
 
-## Final verification record — 25 December 2026 IST
+## Earlier foundation verification record — 25 December 2026 IST
 
 - API: `.venv/Scripts/python -m pytest -q -o tmp_path_retention_count=0 --basetemp=.test-tmp` — 20 passed, one upstream deprecation warning.
 - UI: `npm.cmd test` — 5 passed on the patched Vitest 5.1.2 test runner.
@@ -69,4 +91,4 @@ Production OIDC provider, Azure configuration/budget/least-privilege runtime ide
 
 The owner explicitly approved publishing the development credentials and commit 2f75d72. The push succeeded to origin/main; the earlier automatic approval blocker is resolved for those values and this repository. Development guards remain unchanged.
 
-TH-01 and TH-02 are development-functional and locally verified, with release checks still open as listed above. TH-03 supporting evidence is selected for today's next implementation slice; docs/TH03_PLAN.md records the ordered work and acceptance gate. This planning update does not claim TH-03 is implemented.
+TH-01 and TH-02 are development-functional and locally verified, with release checks still open as listed above. TH-03 was selected for this slice and is now implemented/locally verified as recorded in the latest milestone above. docs/TH03_PLAN.md retains the ordered work and acceptance gate.

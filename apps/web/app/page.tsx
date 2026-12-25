@@ -1,5 +1,6 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
+import EvidencePanel from "./components/evidence-panel";
 import CaptureForm, { type CapturedExhibit } from "./components/capture-form";
 
 type Museum = { id: string; title: string; role: string };
@@ -367,6 +368,14 @@ export default function Home() {
                     {active.context ||
                       "No context added yet. The story begins with a question."}
                   </p>
+                  <hr />
+                  {curator && (
+                    <EvidencePanel
+                      key={active.id}
+                      exhibitId={active.id}
+                      csrf={person.csrf_token}
+                    />
+                  )}
                   <hr />
                   <h2>The next chapter</h2>
                   <p>

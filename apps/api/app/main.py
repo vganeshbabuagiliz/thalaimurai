@@ -14,6 +14,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.middleware.sessions import SessionMiddleware
 
+from .evidence import register_evidence_routes
 from .models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum, User, new_id
 from .media import AzureImageStore, CaptureBodyLimit, MAX_IMAGE_BYTES, MediaUnavailable, prepare_image
 
@@ -138,7 +139,7 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
         request.session.update(auth_id=raw_id, csrf=secrets.token_urlsafe(32))
 
     def serialize_exhibit(session, item):
-        asset = session.scalar(select(Asset).where(Asset.museum_id == item.museum_id, Asset.exhibit_id == item.id, Asset.preview_blob_key.is_not(None)))
+        asset = session.scalar(select(Asset).where(Asset.museum_id == item.museum_id, Asset.exhibit_id == item.id, Asset.kind == "cover", Asset.preview_blob_key.is_not(None)))
         return {"id": item.id, "museum_id": item.museum_id, "title": item.title, "context": item.context, "status": item.status, "cover_asset_id": asset.id if asset else None}
 
     def storage():
@@ -318,8 +319,9 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
             raise HTTPException(404, "This private resource is unavailable.")
         member = membership(session, asset.museum_id, user.id)
         item = session.get(Exhibit, asset.exhibit_id)
-        if not item or item.museum_id != asset.museum_id or (member.role != "curator" and item.status != "published"):
+        if not item or item.museum_id != asset.museum_id or (member.role != "curator" and (item.status != "published" or asset.kind == "support")):
             raise HTTPException(404, "This private resource is unavailable.")
         return Response(storage().get(asset.preview_blob_key), media_type="image/jpeg", headers={"Content-Disposition": 'inline; filename="object-preview.jpg"'})
 
+    register_evidence_routes(app, db, actor, mutation, membership, storage)
     return app

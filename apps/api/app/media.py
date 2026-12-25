@@ -7,6 +7,7 @@ from azure.storage.blob import BlobServiceClient, ContentSettings
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_PDF_BYTES = 15 * 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 20_000_000
 FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
@@ -83,10 +84,12 @@ class CaptureBodyLimit:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope.get("method") != "POST" or not scope.get("path", "").endswith("/capture"):
+        path = scope.get("path", "")
+        evidence = path.endswith("/evidence")
+        if scope["type"] != "http" or scope.get("method") != "POST" or not (path.endswith("/capture") or evidence):
             return await self.app(scope, receive, send)
         from starlette.responses import JSONResponse
-        limit = MAX_IMAGE_BYTES + 64 * 1024
+        limit = (MAX_PDF_BYTES if evidence else MAX_IMAGE_BYTES) + 64 * 1024
         headers = dict(scope.get("headers", []))
         length = headers.get(b"content-length", b"0")
         try:
@@ -107,7 +110,7 @@ class CaptureBodyLimit:
                 if not message.get("more_body", False):
                     break
         if too_large:
-            response = JSONResponse({"code": "image_too_large", "message": "Choose an image up to 10 MB.", "retryable": False}, status_code=413, headers={"Cache-Control": "no-store"})
+            response = JSONResponse({"code": "file_too_large" if evidence else "image_too_large", "message": "Choose an image up to 10 MB or a PDF up to 15 MB." if evidence else "Choose an image up to 10 MB.", "retryable": False}, status_code=413, headers={"Cache-Control": "no-store"})
             return await response(scope, receive, send)
         sent = False
         async def replay():
@@ -117,3 +120,51 @@ class CaptureBodyLimit:
                 return {"type": "http.request", "body": bytes(data), "more_body": False}
             return await receive()
         await self.app(scope, replay, send)
+
+
+def validate_pdf(raw):
+    """Permit bounded, parseable, static PDFs; never execute or extract content."""
+    from pypdf import PdfReader
+    from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
+    if not raw or len(raw) > MAX_PDF_BYTES:
+        raise ValueError("Choose a PDF up to 15 MB.")
+    if not raw.startswith(b"%PDF-") or b"%%EOF" not in raw[-1024:]:
+        raise ValueError("Choose a valid PDF document, not a renamed file.")
+    try:
+        reader = PdfReader(BytesIO(raw), strict=True)
+        if reader.is_encrypted:
+            raise ValueError("Password-protected PDFs are not supported. Choose an unencrypted copy.")
+        if not 0 < len(reader.pages) <= 200:
+            raise ValueError("Choose a PDF with 1 to 200 pages.")
+        forbidden = {"/JS", "/JavaScript", "/AA", "/OpenAction", "/A", "/Launch", "/EmbeddedFiles", "/EmbeddedFile", "/RichMedia", "/XFA", "/AcroForm", "/URI", "/GoToR", "/SubmitForm", "/ImportData", "/Rendition", "/Movie", "/Sound", "/3D", "/Collection"}
+        stack = [reader.trailer]
+        seen = set()
+        steps = 0
+        while stack:
+            steps += 1
+            if steps > 10000:
+                raise ValueError("This PDF is too complex. Choose a simpler document or photograph.")
+            value = stack.pop()
+            if isinstance(value, IndirectObject):
+                key = (value.idnum, value.generation)
+                if key in seen:
+                    continue
+                seen.add(key)
+                value = value.get_object()
+            if isinstance(value, DictionaryObject):
+                key = ("object", id(value))
+                if key in seen:
+                    continue
+                seen.add(key)
+                if forbidden.intersection(value.keys()) or value.get("/Type") == "/Filespec":
+                    raise ValueError("Choose a static PDF without scripts, actions, forms or embedded files.")
+                stack.extend(value.values())
+            elif isinstance(value, ArrayObject):
+                key = ("array", id(value))
+                if key not in seen:
+                    seen.add(key)
+                    stack.extend(value)
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("This PDF could not be read. Choose a valid static PDF or a photograph.") from exc

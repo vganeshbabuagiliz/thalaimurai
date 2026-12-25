@@ -62,3 +62,14 @@ For development, sign-in currently uses a clearly labeled fixed test account. Li
 @SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 
 [Add the reviewed commit link and a synthetic-data screenshot after the follow-up is pushed. No social post or points submission made.]
+
+
+## TH-03 progress social draft — not published
+
+Today's Thalaimurai milestone: supporting evidence. A family object can now have source-labeled photographs and PDF documents attached, while its original cover stays unchanged.
+
+The local build keeps these sources in a private curator workspace, supports retry without duplicate attachments, and passes 35 API tests plus 9 UI tests. Image and PDF storage were also checked with isolated PostgreSQL and the Azure Blob emulator. Live cloud/phone checks and real Sarvam question generation are still ahead.
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
+
+[Add the reviewed TH-03 commit link and a synthetic screenshot. Submit a real post URL through the organizer form only after owner-authorized publication. No points claimed.]

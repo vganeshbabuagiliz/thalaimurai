@@ -17,7 +17,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 from PIL import Image
 from app.main import create_app
-from app.models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum
+from pypdf import PdfWriter
+from app.models import EvidenceRequest, CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum
 
 app = create_app()
 origin = os.environ["PUBLIC_ORIGIN"]
@@ -49,9 +50,36 @@ try:
         assert preview.headers["cache-control"] == "no-store"
         assert client.get(f"/api/v1/museums/{museum_id}/exhibits").json()[0]["cover_asset_id"] == item["cover_asset_id"]
         assert client.get(f"/api/v1/exhibits/{item['id']}").status_code == 200
+        # TH-03: private supporting sources and unchanged object/cover.
+        document = BytesIO()
+        writer = PdfWriter()
+        writer.add_blank_page(width=120, height=160)
+        writer.write(document)
+        support = []
+        for raw, mime, label in [(data.getvalue(), "image/png", "Synthetic supporting image"), (document.getvalue(), "application/pdf", "Synthetic supporting PDF")]:
+            evidence_headers = {**headers, "Idempotency-Key": str(uuid4())}
+            attached = client.post(f"/api/v1/exhibits/{item['id']}/evidence", data={"source_label": label}, files={"file": ("synthetic", raw, mime)}, headers=evidence_headers)
+            assert attached.status_code == 201, attached.text
+            source = attached.json()
+            support.append(source)
+            with app.state.sessions() as db:
+                asset = db.get(Asset, source["id"])
+                asset_keys.extend(key for key in (asset.blob_key, asset.preview_blob_key) if key)
+            repeated = client.post(f"/api/v1/exhibits/{item['id']}/evidence", data={"source_label": label}, files={"file": ("synthetic", raw, mime)}, headers=evidence_headers)
+            assert repeated.status_code == 201 and repeated.json()["id"] == source["id"]
+            download = client.get(source["download_url"])
+            assert download.status_code == 200 and download.content == raw
+            assert download.headers["content-disposition"].startswith("attachment;")
+            assert download.headers["cache-control"] == "no-store"
+        sources = client.get(f"/api/v1/exhibits/{item['id']}/evidence").json()
+        assert len(sources) == 2 and {source["source_label"] for source in sources} == {"Synthetic supporting image", "Synthetic supporting PDF"}
+        unchanged = client.get(f"/api/v1/exhibits/{item['id']}").json()
+        assert unchanged == item
         assert client.post("/api/v1/auth/signout", headers=headers).status_code == 200
+        assert client.get(support[0]["download_url"]).status_code == 401
+        assert client.get(support[1]["download_url"]).status_code == 401
         assert client.get(f"/api/v1/assets/{item['cover_asset_id']}/content").status_code == 401
-    evidence = {"verified_at": datetime.now(timezone.utc).isoformat(), "database": "PostgreSQL, isolated project-local cluster", "storage": "Azure Blob SDK with private Azurite container", "checks": ["dev sign-in", "museum creation", "multipart image capture", "original preserved", "private preview", "gallery/detail", "sign-out blocks media"], "result": "passed", "live_cloud_or_oidc": False}
+    evidence = {"verified_at": datetime.now(timezone.utc).isoformat(), "database": "PostgreSQL, isolated project-local cluster", "storage": "Azure Blob SDK with private Azurite container", "checks": ["dev sign-in", "museum creation", "multipart image capture", "original preserved", "private preview", "gallery/detail", "supporting image + PDF", "source labels after reload", "attachment retry deduplication", "main object/cover unchanged", "private attachment downloads", "sign-out blocks media"], "result": "passed", "live_cloud_or_oidc": False}
     (ROOT / ".local/integration-verification.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
     print(json.dumps(evidence, indent=2))
 finally:
@@ -59,6 +87,7 @@ finally:
         app.state.image_store.delete(key)
     if museum_id:
         with app.state.sessions() as db:
+            db.execute(delete(EvidenceRequest).where(EvidenceRequest.museum_id == museum_id))
             db.execute(delete(CaptureRequest).where(CaptureRequest.museum_id == museum_id))
             db.execute(delete(Asset).where(Asset.museum_id == museum_id))
             db.execute(delete(Exhibit).where(Exhibit.museum_id == museum_id))

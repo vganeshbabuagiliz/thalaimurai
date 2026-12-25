@@ -11,3 +11,4 @@ pytest==9.0.2
 azure-storage-blob==12.28.0
 Pillow==12.1.0
 python-multipart==0.0.22
+pypdf==7.4.2

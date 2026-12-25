@@ -16,6 +16,7 @@ As a curator, I want to photograph/upload an object with its title and optional 
 As a curator, I can attach a supporting image or permitted document to an exhibit.
 - Evidence appears with its source label; separate museum access enforced.
 - Failed attachment does not lose the main exhibit.
+- Implementation status: TH-03 acceptance criteria verified locally on 25 December 2026; see STATUS.md for evidence and remaining project release checks.
 
 ## Epic B — Investigation and invitations
 ### TH-04 [P0] Generate relevant questions

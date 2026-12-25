@@ -1,6 +1,6 @@
 # TH-03 — Today's implementation plan
 
-Status: selected next; implementation not started by this planning update.
+Status: implemented and locally verified on 25 December 2026 IST. See STATUS.md for evidence and release limitations.
 Scope: existing P0 story TH-03 only, using approved S05 optional evidence and exhibit workbench flows. TH-01/TH-02 are development-functional with recorded release verification still open; production OIDC is deferred by owner.
 
 ## Deliverable

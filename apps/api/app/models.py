@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from uuid import uuid4
-from sqlalchemy import DateTime, ForeignKey, ForeignKeyConstraint, String, Text, UniqueConstraint
+from sqlalchemy import Index, DateTime, ForeignKey, ForeignKeyConstraint, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -56,7 +56,7 @@ class Exhibit(Base):
 
 class Asset(Base):
     __tablename__ = "assets"
-    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id"], ["exhibits.museum_id", "exhibits.id"]),)
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id"], ["exhibits.museum_id", "exhibits.id"]), Index("uq_assets_scope_id", "museum_id", "exhibit_id", "id", unique=True))
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     museum_id: Mapped[str] = mapped_column(String(36), index=True)
     exhibit_id: Mapped[str] = mapped_column(String(36))
@@ -66,6 +66,8 @@ class Asset(Base):
     preview_blob_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
     byte_size: Mapped[int | None] = mapped_column(nullable=True)
     checksum: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    kind: Mapped[str] = mapped_column(String(20), default="cover", server_default="cover")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 class CaptureRequest(Base):
@@ -75,4 +77,15 @@ class CaptureRequest(Base):
     request_key: Mapped[str] = mapped_column(String(36), primary_key=True)
     museum_id: Mapped[str] = mapped_column(String(36))
     exhibit_id: Mapped[str] = mapped_column(String(36))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+
+
+class EvidenceRequest(Base):
+    __tablename__ = "evidence_requests"
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id", "asset_id"], ["assets.museum_id", "assets.exhibit_id", "assets.id"]),)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    request_key: Mapped[str] = mapped_column(String(36), primary_key=True)
+    museum_id: Mapped[str] = mapped_column(String(36))
+    exhibit_id: Mapped[str] = mapped_column(String(36))
+    asset_id: Mapped[str] = mapped_column(String(36))
     fingerprint: Mapped[str] = mapped_column(String(64))

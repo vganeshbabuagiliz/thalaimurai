@@ -70,9 +70,17 @@ apps/api/.venv/Scripts/python tools/verify_local.py
 
 API unit tests use synthetic SQLite fixtures; UI unit tests simulate camera permissions and storage failures. `verify_local.py` uses real isolated PostgreSQL and the Azure Blob SDK against private Azurite; its temporary exhibits/blobs are cleaned up. Evidence is saved to ignored `.local/integration-verification.json`. This is not live Azure/OIDC/AGE/Sarvam verification.
 
+## Supporting evidence — TH-03
+
+Open an object → **Supporting evidence** → **Add supporting evidence**. Choose a JPEG/PNG/WebP image (up to 10 MiB) or static, unencrypted PDF (up to 15 MiB and 200 pages), enter a source label, then attach. Attachments are optional. The original object/cover is unchanged if an attachment fails; the selected file and label stay available for retry within the active browser session.
+
+Image attachments receive metadata-free display previews and retain the private original. PDFs are download-only for curator review. Invalid, encrypted and recognized active/form/embedded-file PDFs are rejected. This is format validation, not a guarantee that a file is malware-free. Attachments are curator-review-only until the source publication flow is implemented; viewers cannot retrieve them even if an exhibit is published. No OCR is included.
+
+Schema migration 0004 backfills earlier assets as cover photographs. Run `alembic upgrade head` before using this UI. From the root, `apps/api/.venv/Scripts/python tools/seed_evidence.py` adds clearly synthetic image/PDF examples to the existing synthetic dev exhibit. The integration verifier now exercises both cover capture and supporting sources.
+
 ## Remaining P0 work
 
-TH-03 supporting evidence attachments; TH-04–07 invitations and real Sarvam interview; TH-08–12 provenance-aware stories, conflicts, native AGE graph, quests, authorized viewer enrollment and QR; TH-14 consent and source-aware deletion. AGE remains approved and unprovisioned, with no relational-graph fallback. TH-13 microphone lifecycle verification follows the TH-06 interview implementation. Managed OIDC, real Azure deployment, native phone capture/install and complete accessibility verification remain release gates.
+TH-04–07 invitations and real Sarvam interview; TH-08–12 provenance-aware stories, conflicts, native AGE graph, quests, authorized viewer enrollment and QR; TH-14 consent and source-aware deletion. AGE remains approved and unprovisioned, with no relational-graph fallback. TH-13 microphone lifecycle verification follows the TH-06 interview implementation. Managed OIDC, real Azure deployment, native phone capture/install and complete accessibility verification remain release gates.
 
 For deployment, use real private Blob configuration, a dedicated least-privilege PostgreSQL role, controlled migrations, HTTPS PUBLIC_ORIGIN, a random session secret and managed OIDC. Set `DEV_AUTH_ENABLED=0`; do not deploy local-service credentials. Shared server or AGE extension changes require the approvals in ARCHITECTURE.md.
 
