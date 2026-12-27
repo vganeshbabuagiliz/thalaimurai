@@ -20,7 +20,15 @@ Owner: Ganesh Babu V
 - UI_UX_DESIGN.md v1.0 and Thalaimurai_Wireframes.pdf: 24 screen specifications, all 14 P0 user stories mapped, 12 PDF pages; full baseline owner-approved. Static planning only.
 - Static token-pair contrast checks passed; real application accessibility and runtime testing remain pending.
 
-## Latest milestone — PWA correction and TH-04–07, 27 December 2026 IST
+## Interview fixes before TH-08
+
+The owner approved the 24-hour grace period. TH-14 now schedules unsubmitted drafts for deletion 24 hours after invitation expiry and queues cleanup immediately on revocation. The API worker checks up to 20 eligible drafts per minute. Submitted answers survive invitation expiry. Withdrawal removes transcript access and queues original, normalized and prompt audio deletion. Providers and backups have separate retention policies. Story and graph propagation remain open.
+
+Storage deletion retries after 1, 5, 30 and 120 minutes. After five unsuccessful attempts, check the cleanup_intervention_required log for the job ID. Investigate storage access and confirm remaining objects before operator remediation. The receipt distinguishes retrying, failed and completed cleanup. Batch transcription has a persistent 30-minute deadline per attempt, including across restarts.
+
+TH-06/07/13 now release tracks after recorder startup failures and support Tamil consent, recording instructions, review, confirmation and removal. Consent version v2 includes the approved draft policy. Physical phone microphone checks and fluent Tamil review remain open.
+
+## Earlier milestone — PWA correction and TH-04–07, 27 December 2026 IST
 
 Owner requested PWA corrections first, then TH-04–07. Implemented in that order. The original plan targeted these stories for 26 December; this milestone records actual verification on 27 December. No commit dates are altered. This is local development acceptance, not production or native-phone acceptance.
 

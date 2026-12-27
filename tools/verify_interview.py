@@ -49,6 +49,25 @@ try:
    check(relative.delete("/api/v1/interview/contribution",headers=rh));assert check(owner.get(f"/api/v1/exhibits/{eid}/contributions"))==[]
    app.state.process_jobs_once();assert check(relative.get("/api/v1/deletion"))["cleanup_complete"]
    report["checks"][language]={"question_audio":True,"original_audio_preserved":True,"real_transcript":True,"correction_and_submit":True,"private_receipt_and_cleanup":True}
+  # Exercise the grace period on an unsubmitted synthetic recording.
+  from app.jobs import collect_drafts
+  from app.interviews import now
+  from datetime import timedelta
+  inv=check(owner.post(f"/api/v1/questions/{questions[0]['id']}/invitations",json={},headers=h),201)
+  check(relative.post("/api/v1/invitations/exchange",json={"token":inv["url"].split("#token=")[1]},headers=rh))
+  draft=check(relative.post("/api/v1/interview/consent",json={"accepted":True,"language":"en-IN","policy_version":info["consent_version"]},headers=rh))
+  check(relative.post("/api/v1/interview/contribution",files={"audio":("synthetic.wav",raw,"audio/wav")},headers=rh))
+  with app.state.sessions() as db:
+   row=db.get(Contribution,draft["contribution_id"])
+   blobs=[row.normalized_blob_key,db.get(Asset,row.original_asset_id).blob_key]
+   keys.extend(blobs)
+   invitation=db.get(Invitation,inv["id"])
+   invitation.expires_at=now()-timedelta(hours=23);db.commit();collect_drafts(db)
+   assert all(app.state.get_storage().container.get_blob_client(k).exists() for k in blobs)
+   invitation.expires_at=now()-timedelta(hours=24);db.commit();collect_drafts(db)
+  assert app.state.process_jobs_once()
+  assert not any(app.state.get_storage().container.get_blob_client(k).exists() for k in blobs)
+  report["checks"]["expiry_cleanup"]=True
   report["result"]="passed"
 except Exception:
  report["result"]="failed";report["error_code"]="integration_check_failed"

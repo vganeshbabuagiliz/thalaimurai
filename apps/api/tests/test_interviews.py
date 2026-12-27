@@ -169,3 +169,67 @@ def test_stale_worker_cannot_overwrite_newer_lease(flow):
   return "A stale response."
  app.state.sarvam_provider.transcribe=superseded;app.state.process_jobs_once()
  with app.state.sessions() as db:assert db.scalar(select(func.count()).select_from(TranscriptVersion))==0
+
+def test_expiry_grace_and_revoke(flow):
+ from app.jobs import collect_drafts
+ app,owner,c,h,ch,inv,*_=flow
+ consent(c,ch);audio(c,ch)
+ app.state.sarvam_provider.fail=True
+ app.state.process_jobs_once()
+ with app.state.sessions() as db:
+  i=db.get(Invitation,inv["id"])
+  i.expires_at=now()-timedelta(hours=23,minutes=59);db.commit()
+  collect_drafts(db)
+  assert db.scalar(select(Contribution)).original_asset_id
+  i.expires_at=now()-timedelta(hours=24);db.commit()
+  collect_drafts(db)
+ assert app.state.process_jobs_once()
+ assert not app.state.image_store.objects
+
+def test_revoke_cleans_prompt_and_original(flow):
+ app,owner,c,h,ch,i,*_=flow
+ consent(c,ch);c.post("/api/v1/interview/question-audio",headers=ch);app.state.process_jobs_once()
+ audio(c,ch);assert len(app.state.image_store.objects)==3
+ owner.post("/api/v1/invitations/"+i["id"]+"/revoke",headers=h)
+ app.state.process_jobs_once()
+ assert not app.state.image_store.objects
+
+@pytest.mark.parametrize("recover",[True,False])
+def test_cleanup_backoff(flow,recover):
+ from app.jobs import collect_drafts
+ app,owner,c,h,ch,i,*_=flow
+ consent(c,ch);audio(c,ch);app.state.process_jobs_once()
+ token=submit(c,ch).json()["removal_url"].split("#token=")[1]
+ with app.state.sessions() as db:
+  db.get(Invitation,i["id"]).expires_at=now()-timedelta(days=2);db.commit();collect_drafts(db)
+  assert db.scalar(select(Contribution)).state=="submitted"
+ c.post("/api/v1/deletion/exchange",json={"token":token},headers=ch)
+ c.delete("/api/v1/interview/contribution",headers=ch)
+ store=app.state.image_store
+ delete=store.delete
+ def fail(key):raise RuntimeError()
+ store.delete=fail
+ for minutes in [1,5,30,120]:
+  assert app.state.process_jobs_once()
+  assert not app.state.process_jobs_once()
+  assert c.get("/api/v1/deletion").json()["state"]=="cleanup_retrying"
+  with app.state.sessions() as db:
+   j=db.scalar(select(ProcessingJob).where(ProcessingJob.kind=="deletion"))
+   assert abs((j.lease_until-now().replace(tzinfo=None)).total_seconds()-minutes*60)<5
+   j.lease_until=now()-timedelta(seconds=1);db.commit()
+ if recover:store.delete=delete
+ app.state.process_jobs_once()
+ assert c.get("/api/v1/deletion").json()["state"]==("deleted" if recover else "cleanup_failed")
+ assert not app.state.process_jobs_once()
+
+def test_batch_deadline(flow):
+ app,owner,c,h,ch,*_=flow
+ consent(c,ch);audio(c,ch,31);app.state.process_jobs_once()
+ with app.state.sessions() as db:
+  j=db.scalar(select(ProcessingJob).where(ProcessingJob.kind=="transcription"))
+  j.created_at=now()-timedelta(hours=2);j.payload={**j.payload,"deadline":0};j.lease_until=None;db.commit()
+ app.state.process_jobs_once()
+ assert c.get("/api/v1/interview").json()["state"]=="transcription_failed"
+ c.post("/api/v1/interview/transcribe/retry",headers=ch)
+ app.state.process_jobs_once()
+ assert c.get("/api/v1/interview").json()["state"]=="review_ready"

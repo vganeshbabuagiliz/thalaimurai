@@ -1,4 +1,5 @@
 "use client";
+import { translator } from "../lib/interview-copy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, Square, Volume2, LockKeyhole } from "lucide-react";
 import { request } from "../lib/api";
@@ -36,6 +37,8 @@ export default function Contribute() {
     [correction, setCorrection] = useState(""),
     [confirmed, setConfirmed] = useState(false),
     [receipt, setReceipt] = useState("");
+  const ta = lang === "ta-IN",
+    t = translator(ta);
   const recorder = useRef<MediaRecorder | null>(null),
     stream = useRef<MediaStream | null>(null),
     alive = useRef(true),
@@ -68,9 +71,11 @@ export default function Contribute() {
       } catch (e) {
         if (alive.current)
           setError(
-            e instanceof Error
-              ? e.message
-              : "This invitation could not be opened.",
+            ta
+              ? "அழைப்பைத் திறக்க முடியவில்லை. புதிய இணைப்பைக் கேளுங்கள். / Unable to open invitation."
+              : e instanceof Error
+                ? e.message
+                : "This invitation could not be opened.",
           );
       } finally {
         if (alive.current) setBoot(false);
@@ -101,7 +106,9 @@ export default function Contribute() {
     const timer = setInterval(() => {
       void load().catch(() =>
         setError(
-          "Connection interrupted. Your saved answer is safe. Try checking again.",
+          t(
+            "Connection interrupted. Your saved answer is safe. Try checking again.",
+          ),
         ),
       );
     }, 2000);
@@ -128,7 +135,13 @@ export default function Contribute() {
     try {
       await work();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Please try again.");
+      setError(
+        ta
+          ? "செயலை முடிக்க முடியவில்லை. மீண்டும் முயலுங்கள்."
+          : e instanceof Error
+            ? e.message
+            : "Please try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -144,7 +157,9 @@ export default function Contribute() {
     setError("");
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       setError(
-        "Recording is unavailable in this browser. Use an HTTPS connection or type your answer below.",
+        t(
+          "Recording is unavailable in this browser. Use an HTTPS connection or type your answer below.",
+        ),
       );
       return;
     }
@@ -179,11 +194,12 @@ export default function Contribute() {
       };
       rec.onstop = () => {
         media.getTracks().forEach((t) => t.stop());
-        if (!alive.current) return;
+        stream.current = null;
+        if (!alive.current || recorder.current !== rec) return;
         setRecording(false);
         if (size > 25 * 1024 * 1024) {
           setError(
-            "This recording exceeds 25 MB. Please record a shorter answer.",
+            t("This recording exceeds 25 MB. Please record a shorter answer."),
           );
           return;
         }
@@ -195,22 +211,41 @@ export default function Contribute() {
         setPreview(url);
       };
       rec.onerror = () => {
+        stream.current = null;
+        recorder.current = null;
+        setSeconds(0);
         media.getTracks().forEach((t) => t.stop());
         setRecording(false);
         setError(
-          "Recording stopped unexpectedly. Try again or type your answer.",
+          t("Recording stopped unexpectedly. Try again or type your answer."),
         );
       };
+      rec.start(1000);
       clearPreview();
       setSeconds(0);
       setRecording(true);
-      rec.start(1000);
     } catch {
+      if (!alive.current || ticket !== recordingRequest.current) return;
+      const acquired = stream.current;
+      acquired?.getTracks().forEach((track) => track.stop());
+      stream.current = null;
+      recorder.current = null;
+      setRecording(false);
+      setSeconds(0);
       setError(
-        "Microphone access was not granted. Allow access in your browser and try again, or type your answer below.",
+        acquired
+          ? ta
+            ? "பதிவைத் தொடங்க முடியவில்லை. மீண்டும் முயலுங்கள் அல்லது பதிலை எழுதுங்கள்."
+            : "Could not start the recorder. Try again or type your answer."
+          : t(
+              "Microphone access was not granted. Allow access in your browser and try again, or type your answer below.",
+            ),
       );
     } finally {
-      if (alive.current && ticket === recordingRequest.current) {setBusy(false);setMicPending(false);}
+      if (alive.current && ticket === recordingRequest.current) {
+        setBusy(false);
+        setMicPending(false);
+      }
     }
   }
   async function save() {
@@ -247,9 +282,9 @@ export default function Contribute() {
       await load();
     });
   }
-  const ta = lang === "ta-IN";
+
   return (
-    <div className="contributor-shell">
+    <div lang={ta ? "ta" : "en"} className="contributor-shell">
       <header className="contributor-header">
         <div className="brand">
           <span lang="ta">தலைமுறை</span>
@@ -257,12 +292,12 @@ export default function Contribute() {
         </div>
         <span className="privacy-note">
           <LockKeyhole size={16} />
-          Private invitation
+          {t("Private invitation")}
         </span>
       </header>
       <main id="main" className="interview-main">
         {boot ? (
-          <p role="status">Opening your invitation…</p>
+          <p role="status">{t("Opening your invitation…")}</p>
         ) : (
           <>
             {error && (
@@ -270,14 +305,14 @@ export default function Contribute() {
                 <p>{error}</p>
                 {data && (
                   <button className="quiet" onClick={() => void action(load)}>
-                    Check saved answer
+                    {t("Check saved answer")}
                   </button>
                 )}
               </div>
             )}
             {data && (
               <>
-                <p className="eyebrow">ONE OBJECT. YOUR MEMORIES.</p>
+                <p className="eyebrow">{t("ONE OBJECT. YOUR MEMORIES.")}</p>
                 <h1>{data.object_title}</h1>
                 <div className="interview-object">
                   <img src={data.object_photo_url} alt={data.object_title} />
@@ -297,7 +332,7 @@ export default function Contribute() {
                           type="radio"
                           name="language"
                           checked={ta}
-                          onChange={() => setLang("ta-IN")}
+                          onChange={() => (setAgreed(false), setLang("ta-IN"))}
                         />
                         <span lang="ta">தமிழ்</span>
                       </label>
@@ -306,7 +341,7 @@ export default function Contribute() {
                           type="radio"
                           name="language"
                           checked={!ta}
-                          onChange={() => setLang("en-IN")}
+                          onChange={() => (setAgreed(false), setLang("en-IN"))}
                         />
                         English
                       </label>
@@ -321,12 +356,15 @@ export default function Contribute() {
                         Before you begin /{" "}
                         <span lang="ta">தொடங்குவதற்கு முன்</span>
                       </h3>
-                      <p>{data.consent_text}</p>
-                      <p lang="ta">
-                        உங்கள் பதிலும் அசல் குரல் பதிவும் தனிப்பட்ட குடும்ப
-                        அருங்காட்சியகத்தில் சேமிக்கப்படும். Sarvam பதிவை எழுத்தாக
-                        மாற்றும். அனுப்பும் முன் உரையைச் சரிபார்த்து திருத்தலாம். பிறகு
-                        உங்கள் பதிலை நீக்குவதற்கான தனிப்பட்ட இணைப்பைச் சேமிக்கவும்.
+                      <p>
+                        {ta
+                          ? "உங்கள் பதிலும் அசல் குரல் பதிவும் தனிப்பட்ட குடும்ப அருங்காட்சியகத்தில் சேமிக்கப்படும். நீங்கள் அனுப்பிய பின் பொறுப்பாளர் பதிவைக் கேட்கலாம். Sarvam கேள்வியை ஒலியாகவும் உங்கள் குரல் பதிவை எழுத்தாகவும் மாற்றும். அனுப்புவதற்கு முன் உரையைச் சரிபார்த்துத் திருத்தலாம். அனுப்பிய பின் நீக்குவதற்கான தனிப்பட்ட இணைப்பைச் சேமிக்கவும். நீக்கக் கோரியதும் அணுகல் நிறுத்தப்படும். சேமிப்பிலிருந்து நீக்கும் நிலை தனியாகக் காட்டப்படும். சேவை வழங்குநருக்கும் காப்புப் பிரதிகளுக்கும் தனி விதிகள் பொருந்தும்."
+                          : data.consent_text}
+                      </p>
+                      <p>
+                        {ta
+                          ? "அனுப்பாத பதில்கள் அழைப்புக் காலம் முடிந்து 24 மணி நேரத்திற்குப் பிறகு நீக்கப்படும். அழைப்பு ரத்தானால் உடனே நீக்கும் பணி தொடங்கும்."
+                          : "Unsubmitted answers are scheduled for deletion 24 hours after expiry or immediately on revocation."}
                       </p>
                       <label className="check-row">
                         <input
@@ -335,13 +373,16 @@ export default function Contribute() {
                           onChange={(e) => setAgreed(e.target.checked)}
                         />
                         <span>
-                          I agree to recording, storage and processing /{" "}
-                          <span lang="ta">நான் ஒப்புக்கொள்கிறேன்</span>
+                          {" "}
+                          {ta
+                            ? "பதிவு செய்யவும் சேமிக்கவும் செயலாக்கவும் ஒப்புக்கொள்கிறேன்"
+                            : "I agree to recording, storage and processing"}
                         </span>
                       </label>
                       <p className="muted">
-                        You can decline by closing this page. Nothing is
-                        recorded before you agree.
+                        {t(
+                          "You can decline by closing this page. Nothing is recorded before you agree.",
+                        )}
                       </p>
                       <button
                         disabled={!agreed || busy}
@@ -393,7 +434,7 @@ export default function Contribute() {
                           >
                             <Volume2 size={20} />
                             {pending
-                              ? "Preparing audio…"
+                              ? t("Preparing audio…")
                               : ta
                                 ? "கேள்வியைக் கேளுங்கள்"
                                 : "Hear the question"}
@@ -406,8 +447,9 @@ export default function Contribute() {
                         )
                         .map((j, i) => (
                           <p className="notice" key={i}>
-                            Question audio is unavailable ({j.error_code}). You
-                            can read the question or try audio again.
+                            {t(
+                              "Question audio is unavailable. You can read the question or try audio again.",
+                            )}
                           </p>
                         ))}
                     </>
@@ -421,8 +463,9 @@ export default function Contribute() {
                         : "Tell us what you remember"}
                     </h2>
                     <p>
-                      Take your time. You can preview and replace your recording
-                      before saving. Maximum five minutes or 25 MB.
+                      {t(
+                        "Take your time. You can preview and replace your recording before saving. Maximum five minutes or 25 MB.",
+                      )}
                     </p>
                     <div className="recording-controls">
                       {recording ? (
@@ -441,39 +484,45 @@ export default function Contribute() {
                         >
                           <Mic size={26} />
                           {preview
-                            ? "Record again"
+                            ? t("Record again")
                             : ta
                               ? "பதிவு செய்"
                               : "Start recording"}
                         </button>
                       )}
-                      {micPending && <button
-                        className="quiet"
-                        onClick={() => {
-                          recordingRequest.current++;
-                          setMicPending(false);
-                          if (recorder.current?.state === "recording")
-                            recorder.current.stop();
-                          stream.current?.getTracks().forEach((t) => t.stop());
-                          setBusy(false);
-                          setError(
-                            "Recording request cancelled. You can try again or type your answer.",
-                          );
-                        }}
-                      >
-                        Cancel microphone request
-                      </button>}
-                      <span role="timer" aria-label="Recording duration">
+                      {micPending && (
+                        <button
+                          className="quiet"
+                          onClick={() => {
+                            recordingRequest.current++;
+                            setMicPending(false);
+                            if (recorder.current?.state === "recording")
+                              recorder.current.stop();
+                            stream.current
+                              ?.getTracks()
+                              .forEach((t) => t.stop());
+                            setBusy(false);
+                            setError(
+                              t(
+                                "Recording request cancelled. You can try again or type your answer.",
+                              ),
+                            );
+                          }}
+                        >
+                          {t("Cancel microphone request")}
+                        </button>
+                      )}
+                      <span role="timer" aria-label={t("Recording duration")}>
                         {Math.floor(seconds / 60)}:
                         {String(seconds % 60).padStart(2, "0")}
                       </span>
                     </div>
                     {preview && (
                       <div>
-                        <h3>Preview your recording</h3>
+                        <h3>{t("Preview your recording")}</h3>
                         <audio controls src={preview} />
                         <button className="quiet" onClick={clearPreview}>
-                          Discard recording
+                          {t("Discard recording")}
                         </button>
                       </div>
                     )}
@@ -492,7 +541,7 @@ export default function Contribute() {
                       disabled={busy || recording || (!blob && !typed.trim())}
                       onClick={() => void save()}
                     >
-                      {busy ? "Saving…" : "Save answer for review"}
+                      {busy ? t("Saving…") : t("Save answer for review")}
                     </button>
                   </section>
                 )}
@@ -500,13 +549,17 @@ export default function Contribute() {
                   <section className="panel">
                     <h2>
                       {data.state === "uploaded"
-                        ? "Preparing your transcript…"
-                        : "Your recording is safe"}
+                        ? t("Preparing your transcript…")
+                        : t("Your recording is safe")}
                     </h2>
                     <p>
                       {data.state === "uploaded"
-                        ? "You can keep this page open or return in this browser. Longer recordings may take a few minutes."
-                        : "Transcription could not be completed. Retry using the saved original; you do not need to record again."}
+                        ? t(
+                            "You can keep this page open or return in this browser. Longer recordings may take a few minutes.",
+                          )
+                        : t(
+                            "Transcription could not be completed. Retry using the saved original; you do not need to record again.",
+                          )}
                     </p>
                     {data.contribution?.audio_url && (
                       <audio
@@ -528,7 +581,7 @@ export default function Contribute() {
                           })
                         }
                       >
-                        Retry transcription
+                        {t("Retry transcription")}
                       </button>
                     )}
                   </section>
@@ -540,7 +593,7 @@ export default function Contribute() {
                     </h2>
                     {data.contribution?.audio_url && (
                       <>
-                        <h3>Original recording</h3>
+                        <h3>{t("Original recording")}</h3>
                         <audio
                           controls
                           preload="none"
@@ -553,7 +606,9 @@ export default function Contribute() {
                       .map((v) => (
                         <details key={v.id}>
                           <summary>
-                            Original machine transcript · may contain errors
+                            {t(
+                              "Original machine transcript · may contain errors",
+                            )}
                           </summary>
                           <p className="preserve" lang={ta ? "ta" : "en"}>
                             {v.text}
@@ -561,7 +616,7 @@ export default function Contribute() {
                         </details>
                       ))}
                     <label>
-                      Your reviewed transcript
+                      {t("Your reviewed transcript")}
                       <textarea
                         lang={ta ? "ta" : "en"}
                         maxLength={20000}
@@ -578,15 +633,16 @@ export default function Contribute() {
                         checked={confirmed}
                         onChange={(e) => setConfirmed(e.target.checked)}
                       />
-                      I have reviewed this answer and want to share it with the
-                      museum curator.
+                      {t(
+                        "I have reviewed this answer and want to share it with the museum curator.",
+                      )}
                     </label>
                     <button
                       disabled={busy || !confirmed || !correction.trim()}
                       onClick={() => void submit()}
                     >
                       {busy
-                        ? "Submitting…"
+                        ? t("Submitting…")
                         : ta
                           ? "பதிலை அனுப்பு"
                           : "Submit reviewed answer"}
@@ -597,19 +653,20 @@ export default function Contribute() {
                   <section className="panel">
                     <h2>{ta ? "நன்றி!" : "Thank you for sharing."}</h2>
                     <p>
-                      Your reviewed answer is now available to the family
-                      curator.
+                      {t(
+                        "Your reviewed answer is now available to the family curator.",
+                      )}
                     </p>
                     {receipt ? (
                       <div className="share-card">
-                        <h3>Keep your private removal link</h3>
+                        <h3>{t("Keep your private removal link")}</h3>
                         <p>
-                          This separate link allows you to withdraw your answer.
-                          Save it somewhere private. The curator cannot retrieve
-                          it for you.
+                          {t(
+                            "This separate link allows you to withdraw your answer. Save it somewhere private. The curator cannot retrieve it for you.",
+                          )}
                         </p>
                         <label>
-                          Removal link
+                          {t("Removal link")}
                           <input
                             readOnly
                             value={receipt}
@@ -623,12 +680,12 @@ export default function Contribute() {
                               .writeText(receipt)
                               .catch(() =>
                                 setError(
-                                  "Select and copy your removal link above.",
+                                  t("Select and copy your removal link above."),
                                 ),
                               );
                           }}
                         >
-                          Copy removal link
+                          {t("Copy removal link")}
                         </button>
                       </div>
                     ) : (
@@ -651,7 +708,7 @@ export default function Contribute() {
                           })
                         }
                       >
-                        Show my private removal link
+                        {t("Show my private removal link")}
                       </button>
                     )}
                   </section>
@@ -662,7 +719,7 @@ export default function Contribute() {
         )}
       </main>
       <footer className="app-footer">
-        Your voice. Your memories. Preserved with care.
+        {t("Your voice. Your memories. Preserved with care.")}
       </footer>
     </div>
   );

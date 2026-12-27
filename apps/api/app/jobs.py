@@ -5,19 +5,41 @@ from uuid import uuid4
 from datetime import timedelta
 from sqlalchemy import or_,select
 from .models import Exhibit, Asset, Contribution, InterviewQuestion, Invitation, ProcessingJob, TranscriptVersion, new_id
-from .interviews import aware,invitation_active,now
+from .interviews import withdraw, invitation_active,now
 from .sarvam import ProviderError,QuestionSet
 from .media import MediaUnavailable
 
 logger=logging.getLogger(__name__)
 
+DELETE_DELAYS = (1, 5, 30, 120)
+
+def collect_drafts(db):
+ cutoff=now()-timedelta(hours=24)
+ drafts=db.scalars(select(Contribution).join(Invitation,Invitation.id==Contribution.invite_id).where(
+  Contribution.deleted_at.is_(None),Contribution.submitted_at.is_(None),
+  Invitation.finalized_at.is_(None),or_(Invitation.revoked_at.is_not(None),Invitation.expires_at<=cutoff)
+ ).limit(20).with_for_update(skip_locked=True)).all()
+ for draft in drafts:withdraw(db,draft)
+ db.commit()
+
 def process_one(app):
  sessions=app.state.sessions
  with sessions() as db:
-  job=db.scalar(select(ProcessingJob).where(or_((ProcessingJob.status=="queued") & or_(ProcessingJob.lease_until.is_(None),ProcessingJob.lease_until<now()),(ProcessingJob.status=="running") & (ProcessingJob.lease_until<now()))).order_by(ProcessingJob.created_at).with_for_update(skip_locked=True).limit(1))
+  if getattr(app.state,"next_sweep",None) is None or now()>=app.state.next_sweep:
+   collect_drafts(db)
+   app.state.next_sweep=now()+timedelta(minutes=1)
+  job=db.scalar(select(ProcessingJob).where(or_((ProcessingJob.kind=="deletion") & (ProcessingJob.status=="failed") & (ProcessingJob.attempts<5),(ProcessingJob.status=="queued") & or_(ProcessingJob.lease_until.is_(None),ProcessingJob.lease_until<now()),(ProcessingJob.status=="running") & (ProcessingJob.lease_until<now()))).order_by(ProcessingJob.created_at).with_for_update(skip_locked=True).limit(1))
   if not job:return False
+  if job.kind=="deletion" and job.attempts>=5:
+   job.status="failed";job.error_code="cleanup_lease_expired"
+   db.get(Contribution,job.contribution_id).state="cleanup_failed"
+   db.commit()
+   logger.error("cleanup_intervention_required job_id=%s",job.id)
+   return True
   job.status="running";job.lease_until=now()+timedelta(minutes=3)
   claim_id=uuid4().hex;job.payload={**job.payload,"_claim":claim_id}
+  if job.kind=="transcription" and "deadline" not in job.payload:
+   job.payload={**job.payload,"deadline":(now()+timedelta(minutes=30)).timestamp()}
   if not job.provider_job_id:job.attempts+=1
   job_id=job.id;kind=job.kind;payload=dict(job.payload);contribution_id=job.contribution_id;provider_job_id=job.provider_job_id;db.commit()
  try:
@@ -41,26 +63,27 @@ def process_one(app):
    if not normalized:raise ProviderError("source_unavailable")
    if duration<=30000:output=provider.transcribe(app.state.get_storage().get(normalized),language)
    else:
+    if now().timestamp()>=payload["deadline"]:raise ProviderError("provider_timeout")
     if not provider_job_id:
      provider_job_id=provider.create_batch(language)
      with sessions() as db:
-      j=db.get(ProcessingJob,job_id)
+      j=db.get(ProcessingJob,job_id,with_for_update=True)
       if j.status!="running" or j.payload.get("_claim")!=claim_id:return True
       j.provider_job_id=provider_job_id;j.payload={**j.payload,"batch_stage":"created"};db.commit()
      payload={**payload,"batch_stage":"created"}
     if payload.get("batch_stage")=="created":
      provider.start_batch(provider_job_id,app.state.get_storage().get(normalized))
      with sessions() as db:
-      j=db.get(ProcessingJob,job_id)
+      j=db.get(ProcessingJob,job_id,with_for_update=True)
       if j.status!="running" or j.payload.get("_claim")!=claim_id:return True
       j.payload={**j.payload,"batch_stage":"started"};db.commit()
     output=provider.poll_batch(provider_job_id)
+    if now().timestamp()>=payload["deadline"]:raise ProviderError("provider_timeout")
     if output is None:
      with sessions() as db:
-      j=db.get(ProcessingJob,job_id)
+      j=db.get(ProcessingJob,job_id,with_for_update=True)
       if j.status!="running" or j.payload.get("_claim")!=claim_id:return True
       j.status="queued";j.lease_until=now()+timedelta(seconds=5)
-      if aware(j.created_at)<now()-timedelta(minutes=30):j.status="failed";j.error_code="provider_timeout"
       db.commit()
      return True
   else:raise ProviderError("unknown_job")
@@ -99,6 +122,14 @@ def process_one(app):
    j=db.scalar(select(ProcessingJob).where(ProcessingJob.id==job_id).with_for_update())
    if j and j.status=="running" and j.payload.get("_claim")==claim_id:
     j.status="failed";j.error_code=code;j.lease_until=None
+    if j.kind=="deletion":
+     if j.attempts<=len(DELETE_DELAYS):
+      j.status="queued"
+      j.lease_until=now()+timedelta(minutes=DELETE_DELAYS[j.attempts-1])
+      c.state="cleanup_retrying"
+     else:
+      c.state="cleanup_failed"
+      logger.error("cleanup_intervention_required job_id=%s",job_id)
     if j.contribution_id and j.kind=="transcription":
      c=db.get(Contribution,j.contribution_id)
      if c and not c.deleted_at:c.state="transcription_failed"

@@ -134,15 +134,171 @@ it("retries transcription using the saved recording", async () => {
   expect(screen.queryByRole("button", { name: "Start recording" })).toBeNull();
 });
 
-it("keeps a recording preview when upload fails", async()=>{
- const stop=vi.fn();Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:vi.fn().mockResolvedValue({getTracks:()=>[{stop}]})}});
- class Recorder {static isTypeSupported(){return true;}state="inactive";mimeType="audio/webm";ondataavailable:any;onstop:any;onerror:any;start(){this.state="recording";}stop(){this.state="inactive";this.ondataavailable({data:new Blob(["synthetic audio"],{type:this.mimeType})});this.onstop();}}
- vi.stubGlobal("MediaRecorder",Recorder);URL.createObjectURL=vi.fn(()=>"blob:synthetic-preview");URL.revokeObjectURL=vi.fn();
- api.request.mockImplementation(async(p:string)=>{if(p==="/interview/contribution")throw new Error("Upload interrupted. Please retry.");return p==="/auth/options"?{csrf_token:"test"}:{...base,state:"draft",contribution:{transcripts:[],jobs:[]}};});
- render(<Contribute/>);fireEvent.click(await screen.findByRole("button",{name:"Start recording"}));fireEvent.click(await screen.findByRole("button",{name:"Stop recording"}));await screen.findByText("Preview your recording");fireEvent.click(screen.getByRole("button",{name:"Save answer for review"}));await screen.findByText("Upload interrupted. Please retry.");expect(screen.getByText("Preview your recording")).toBeTruthy();expect(stop).toHaveBeenCalled();cleanup();vi.unstubAllGlobals();
+it("keeps a recording preview when upload fails", async () => {
+  const stop = vi.fn();
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: {
+      getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop }] }),
+    },
+  });
+  class Recorder {
+    static isTypeSupported() {
+      return true;
+    }
+    state = "inactive";
+    mimeType = "audio/webm";
+    ondataavailable: any;
+    onstop: any;
+    onerror: any;
+    start() {
+      this.state = "recording";
+    }
+    stop() {
+      this.state = "inactive";
+      this.ondataavailable({
+        data: new Blob(["synthetic audio"], { type: this.mimeType }),
+      });
+      this.onstop();
+    }
+  }
+  vi.stubGlobal("MediaRecorder", Recorder);
+  URL.createObjectURL = vi.fn(() => "blob:synthetic-preview");
+  URL.revokeObjectURL = vi.fn();
+  api.request.mockImplementation(async (p: string) => {
+    if (p === "/interview/contribution")
+      throw new Error("Upload interrupted. Please retry.");
+    return p === "/auth/options"
+      ? { csrf_token: "test" }
+      : {
+          ...base,
+          state: "draft",
+          contribution: { transcripts: [], jobs: [] },
+        };
+  });
+  render(<Contribute />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Start recording" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Stop recording" }),
+  );
+  await screen.findByText("Preview your recording");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Save answer for review" }),
+  );
+  await screen.findByText("Upload interrupted. Please retry.");
+  expect(screen.getByText("Preview your recording")).toBeTruthy();
+  expect(stop).toHaveBeenCalled();
+  cleanup();
+  vi.unstubAllGlobals();
 });
-it("stops a microphone stream granted after cancellation",async()=>{
- let grant:any;const stop=vi.fn();Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:()=>new Promise(r=>{grant=r;})}});vi.stubGlobal("MediaRecorder",class {});
- api.request.mockImplementation(async(p:string)=>p==="/auth/options"?{csrf_token:"test"}:{...base,state:"draft",contribution:{transcripts:[],jobs:[]}});
- render(<Contribute/>);fireEvent.click(await screen.findByRole("button",{name:"Start recording"}));fireEvent.click(screen.getByRole("button",{name:"Cancel microphone request"}));grant({getTracks:()=>[{stop}]});await waitFor(()=>expect(stop).toHaveBeenCalled());expect(screen.queryByRole("button",{name:"Stop recording"})).toBeNull();vi.unstubAllGlobals();
+it("stops a microphone stream granted after cancellation", async () => {
+  let grant: any;
+  const stop = vi.fn();
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: {
+      getUserMedia: () =>
+        new Promise((r) => {
+          grant = r;
+        }),
+    },
+  });
+  vi.stubGlobal("MediaRecorder", class {});
+  api.request.mockImplementation(async (p: string) =>
+    p === "/auth/options"
+      ? { csrf_token: "test" }
+      : {
+          ...base,
+          state: "draft",
+          contribution: { transcripts: [], jobs: [] },
+        },
+  );
+  render(<Contribute />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Start recording" }),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Cancel microphone request" }),
+  );
+  grant({ getTracks: () => [{ stop }] });
+  await waitFor(() => expect(stop).toHaveBeenCalled());
+  expect(screen.queryByRole("button", { name: "Stop recording" })).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+import Remove from "../app/remove/page";
+it.each(["constructor", "start"])(
+  "releases both tracks on %s failure",
+  async (stage) => {
+    const tracks = [{ stop: vi.fn() }, { stop: vi.fn() }];
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: async () => ({ getTracks: () => tracks }) },
+    });
+    vi.stubGlobal(
+      "MediaRecorder",
+      class {
+        static isTypeSupported() {
+          return true;
+        }
+        constructor() {
+          if (stage === "constructor") throw Error();
+        }
+        start() {
+          throw Error();
+        }
+      },
+    );
+    api.request.mockImplementation(async (p: string) =>
+      p === "/auth/options"
+        ? { csrf_token: "test" }
+        : {
+            ...base,
+            state: "draft",
+            contribution: { transcripts: [], jobs: [] },
+          },
+    );
+    try {
+      render(<Contribute />);
+      fireEvent.click(await screen.findByText("Start recording"));
+      await screen.findByText(/Could not start the recorder/);
+      tracks.forEach((track) => expect(track.stop).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText("Stop recording")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+it("shows Tamil consent and review instructions", async () => {
+  api.request.mockImplementation(async () => ({ ...base, language: "ta-IN" }));
+  render(<Contribute />);
+  await screen.findByText(/24 மணி/);
+  expect(screen.getByRole("checkbox", { name: /செயலாக்கவும்/ })).toBeTruthy();
+  cleanup();
+  api.request.mockImplementation(async () => ({
+    ...base,
+    language: "ta-IN",
+    state: "review_ready",
+    contribution: {
+      transcripts: [{ id: "t", kind: "machine_original", text: "பதில்" }],
+      jobs: [],
+    },
+  }));
+  render(<Contribute />);
+  await screen.findByText(/நீங்கள் சரிபார்த்த உரை/);
+  expect(
+    screen.getByRole("checkbox", { name: /பகிர விரும்புகிறேன்/ }),
+  ).toBeTruthy();
+});
+it("reports exhausted cleanup in the contribution language", async () => {
+  api.request.mockImplementation(async () => ({
+    language: "ta-IN",
+    access_removed: true,
+    state: "cleanup_failed",
+    cleanup_complete: false,
+  }));
+  render(<Remove />);
+  await screen.findByText(/நீக்க உதவி தேவை/);
 });

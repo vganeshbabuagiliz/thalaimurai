@@ -17,8 +17,8 @@ from .audio import MAX_AUDIO_BYTES, normalize_audio
 from .media import MediaUnavailable
 from .models import Asset, Contribution, Exhibit, InterviewQuestion, Invitation, ProcessingJob, RemovalReceipt, TranscriptVersion, User, new_id
 
-CONSENT_VERSION="interview-2026-12-v1"
-CONSENT_TEXT="Your answer and original recording will be stored in this private family museum. Sarvam processes recordings for transcription and produces question audio. You can review and correct the transcript before submitting. Save your separate private removal link after submission. Removal withdraws access immediately; storage cleanup and provider/backup retention are reported separately."
+CONSENT_VERSION="interview-2026-12-v2"
+CONSENT_TEXT="Your answer and original recording will be stored in this private family museum. The curator can play your submitted recording. Sarvam processes recordings for transcription and produces question audio. You can review and correct the transcript before submitting. Save your separate private removal link after submission. Removal withdraws access immediately; storage cleanup and provider/backup retention are reported separately."
 
 def now(): return datetime.now(timezone.utc)
 def aware(value): return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
@@ -47,6 +47,21 @@ def add_job(session,museum_id,exhibit_id,kind,key,contribution_id=None,payload=N
  if prior:return prior
  job=ProcessingJob(id=new_id(),museum_id=museum_id,exhibit_id=exhibit_id,kind=kind,request_key=key,contribution_id=contribution_id,payload=payload or {})
  session.add(job);session.flush();return job
+
+def withdraw(session,c):
+  keys=[c.normalized_blob_key] if c.normalized_blob_key else []
+  asset_ids=[key for key in [c.original_asset_id,c.prompt_asset_id] if key]
+  for key in asset_ids:
+   asset=session.get(Asset,key)
+   if asset:keys.append(asset.blob_key)
+  c.deleted_at=now();c.state="deleted_cleanup_pending";c.original_asset_id=None;c.prompt_asset_id=None;c.normalized_blob_key=None
+  session.execute(delete(TranscriptVersion).where(TranscriptVersion.contribution_id==c.id))
+  for job in session.scalars(select(ProcessingJob).where(ProcessingJob.contribution_id==c.id,ProcessingJob.kind!="deletion")).all():job.status="cancelled"
+  session.flush()
+  for key in asset_ids:
+   asset=session.get(Asset,key)
+   if asset:session.delete(asset)
+  add_job(session,c.museum_id,c.exhibit_id,"deletion",c.id,contribution_id=c.id,payload={"keys":keys})
 
 def register_interview_routes(app,db,actor,mutation,membership,storage,secret,origin):
  def curator_exhibit(session,exhibit_id,user):
@@ -123,7 +138,10 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
  def revoke(invite_id:str,user:User=Depends(actor),session:Session=Depends(db)):
   inv=session.scalar(select(Invitation).where(Invitation.id==invite_id).with_for_update())
   if not inv:raise HTTPException(404,"This invitation is unavailable.")
-  curator_exhibit(session,inv.exhibit_id,user);inv.revoked_at=now();session.commit();return invite_json(inv)
+  curator_exhibit(session,inv.exhibit_id,user);inv.revoked_at=now()
+  c=contribution_for(session,inv)
+  if c and not c.deleted_at and not c.submitted_at and not inv.finalized_at:withdraw(session,c)
+  session.commit();return invite_json(inv)
 
  @app.post("/api/v1/invitations/exchange",dependencies=[Depends(mutation)])
  def exchange(request:Request,data:TokenInput,session:Session=Depends(db)):
@@ -293,23 +311,11 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
 
  @app.get("/api/v1/deletion")
  def removal_status(scope=Depends(scope_receipt)):
-  _,c=scope;return {"state":c.state,"access_removed":bool(c.deleted_at),"cleanup_complete":c.state=="deleted"}
+  _,c=scope;return {"language":c.language,"state":c.state,"access_removed":bool(c.deleted_at),"cleanup_complete":c.state=="deleted"}
 
  @app.delete("/api/v1/interview/contribution",dependencies=[Depends(mutation)])
  def remove(scope=Depends(scope_receipt),session:Session=Depends(db)):
   _,c=scope
   if c.deleted_at:return {"access_removed":True,"state":c.state}
-  keys=[c.normalized_blob_key] if c.normalized_blob_key else []
-  asset_ids=[key for key in [c.original_asset_id,c.prompt_asset_id] if key]
-  for key in asset_ids:
-   asset=session.get(Asset,key)
-   if asset:keys.append(asset.blob_key)
-  c.deleted_at=now();c.state="deleted_cleanup_pending";c.original_asset_id=None;c.prompt_asset_id=None;c.normalized_blob_key=None
-  session.execute(delete(TranscriptVersion).where(TranscriptVersion.contribution_id==c.id))
-  for job in session.scalars(select(ProcessingJob).where(ProcessingJob.contribution_id==c.id,ProcessingJob.kind!="deletion")).all():job.status="cancelled"
-  session.flush()
-  for key in asset_ids:
-   asset=session.get(Asset,key)
-   if asset:session.delete(asset)
-  add_job(session,c.museum_id,c.exhibit_id,"deletion",c.id,contribution_id=c.id,payload={"keys":keys});session.commit()
+  withdraw(session,c);session.commit()
   return {"access_removed":True,"state":c.state}
