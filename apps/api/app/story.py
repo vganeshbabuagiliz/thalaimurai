@@ -16,16 +16,17 @@ def gather_sources(session, item):
     """Curator context plus submitted answers whose consent covers story use. Refs hide names from the provider."""
     sources = []
     if item.context.strip():
-        sources.append({"ref": CONTEXT_REF, "contribution_id": None, "text": item.context.strip()})
+        sources.append({"ref": CONTEXT_REF, "contribution_id": None, "label": "Curator description", "text": item.context.strip()})
     rows = session.execute(
-        select(Contribution, TranscriptVersion.text)
+        select(Contribution, TranscriptVersion.text, Invitation.recipient_label)
+        .join(Invitation, Invitation.id == Contribution.invite_id)
         .join(TranscriptVersion, TranscriptVersion.contribution_id == Contribution.id)
         .where(Contribution.museum_id == item.museum_id, Contribution.exhibit_id == item.id,
                Contribution.state == "submitted", Contribution.deleted_at.is_(None),
                Contribution.consent_version == CONSENT_VERSION, TranscriptVersion.accepted.is_(True))
         .order_by(Contribution.submitted_at, Contribution.id)).all()
-    for number, (contribution, text) in enumerate(rows, 1):
-        sources.append({"ref": f"S{number}", "contribution_id": contribution.id, "text": text})
+    for number, (contribution, text, label) in enumerate(rows, 1):
+        sources.append({"ref": f"S{number}", "contribution_id": contribution.id, "label": label or "Relative", "text": text})
     return sources
 
 
@@ -35,24 +36,57 @@ def save_story(session, item, sources, output, model):
     story = Story(id=new_id(), museum_id=item.museum_id, exhibit_id=item.id, evidence_revision=item.evidence_revision,
                   blocks=[], source_ids=[s["contribution_id"] for s in sources if s["contribution_id"]], model=model)
     scope = {"museum_id": item.museum_id, "exhibit_id": item.id}
-    claims, links = {}, []
+    claims, links, reported = {}, [], []
     for proposed in output.claims:
         found = [(by_ref[c.ref], c.excerpt.strip()) for c in proposed.sources
                  if c.ref in by_ref and c.excerpt.strip() and c.excerpt.strip() in by_ref[c.ref]["text"]]
-        if proposed.status != "unknown" and not found:
+        # A verified quote decides the status; the model's own label is only trusted for a gap with no quotes.
+        unknown = proposed.status == "unknown" and not proposed.sources
+        if not unknown and not found:
             continue
         claim = Claim(id=new_id(), story_id=story.id, subject=proposed.subject, predicate=proposed.predicate,
-                      value=proposed.value, status="unknown" if proposed.status == "unknown" else "reported", **scope)
+                      value=proposed.value, status="unknown" if unknown else "reported", **scope)
         claims[proposed.id] = claim
         if claim.status != "unknown":
+            reported.append((claim, found, proposed.conflict.strip()))
             links += [ClaimSource(claim_id=claim.id, contribution_id=s["contribution_id"], excerpt=excerpt, **scope) for s, excerpt in found]
+    # The model often labels only one side, or neither: any claim answering a labelled question, or a
+    # differing number (a year, an age) for the same question, joins the disagreement.
+    question = lambda c: (c.subject.casefold(), c.predicate.casefold())
+    by_label, flagged, values = {}, {}, {}
+    for claim, _, label in reported:
+        if label:
+            flagged[question(claim)] = by_label.setdefault(label, question(claim))
+        if any(ch.isdigit() for ch in claim.value):
+            values.setdefault(question(claim), set()).add(claim.value.casefold())
+    for key, found_values in values.items():
+        if len(found_values) > 1:
+            flagged.setdefault(key, key)
+    groups = {}
+    for claim, found, label in reported:
+        group = by_label[label] if label else flagged.get(question(claim))
+        if group:
+            groups.setdefault(group, []).append((claim, found))
     blocks = []
+    # Disagreements are worded here, not by the model, so no account can be dropped or preferred.
+    for number, members in enumerate(groups.values(), 1):
+        if len({c.value.casefold() for c, _ in members}) < 2 or len({s["ref"] for _, found in members for s, _ in found}) < 2:
+            continue
+        for claim, _ in members:
+            claim.status, claim.conflict_group = "conflicted", f"memory-{number}"
+        accounts = "; ".join(f"“{c.value}” ({', '.join(dict.fromkeys(s['label'] for s, _ in found))})" for c, found in members)
+        blocks.append({"id": new_id(), "text": f"Memories differ about {members[0][0].subject}, {members[0][0].predicate}: {accounts}. This is not resolved.",
+                       "claim_ids": [c.id for c, _ in members], "locked": True})
+    for claim in claims.values():
+        if claim.status == "unknown":
+            blocks.append({"id": new_id(), "text": f"Not known yet: {claim.subject}, {claim.predicate}.", "claim_ids": [claim.id], "locked": False})
+    narrative = []
     for block in output.blocks:
         cited = [claims[ref].id for ref in block.claim_ids if ref in claims]
         # A block with any unsupported citation may assert the dropped claim, so it is removed whole.
-        if cited and len(cited) == len(block.claim_ids):
-            blocks.append({"id": new_id(), "text": block.text.strip(), "claim_ids": cited, "locked": False})
-    story.blocks = blocks
+        if cited and len(cited) == len(block.claim_ids) and all(claims[ref].status == "reported" for ref in block.claim_ids):
+            narrative.append({"id": new_id(), "text": block.text.strip(), "claim_ids": cited, "locked": False})
+    story.blocks = narrative + blocks
     session.add(story)
     session.flush()
     session.add_all(claims.values())

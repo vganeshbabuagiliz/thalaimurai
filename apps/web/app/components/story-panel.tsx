@@ -197,6 +197,31 @@ export default function StoryPanel({
               or create the draft again.
             </p>
           )}
+          {[...new Set(story.claims.map((c) => c.conflict_group))]
+            .filter(Boolean)
+            .map((group) => {
+              const accounts = story.claims.filter(
+                (c) => c.conflict_group === group,
+              );
+              return (
+                <section className="conflict" key={group}>
+                  <h3>
+                    Unresolved: {accounts[0].subject}, {accounts[0].predicate}
+                  </h3>
+                  <p className="muted">
+                    Two different memories. Neither is marked as correct.
+                  </p>
+                  <div className="question-grid">
+                    {accounts.map((c) => (
+                      <article className="question-card" key={c.id}>
+                        <h4>{c.value}</h4>
+                        <Sources claim={c} />
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
           {story.blocks.map((block, index) => (
             <article className="question-card" key={block.id}>
               {draft && !block.locked ? (

@@ -54,3 +54,24 @@ it("gives viewers the story and sources without curator controls", async () => {
   expect(screen.getByText("for festivals")).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
 });
+it("shows both conflicting accounts as unresolved", async () => {
+  const account = (id: string, value: string) => ({
+    ...story.claims[0],
+    id,
+    value,
+    status: "conflicted",
+    conflict_group: "year",
+    sources: [{ label: id, excerpt: value, audio_url: null }],
+  });
+  api.request.mockResolvedValue({
+    story: {
+      ...story,
+      blocks: [],
+      claims: [account("a", "1978"), account("b", "1982")],
+    },
+  });
+  render(<StoryPanel exhibitId="e" csrf="t" curator />);
+  await screen.findByText(/Unresolved:/);
+  expect(screen.getByRole("heading", { name: "1978" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "1982" })).toBeTruthy();
+});

@@ -9,9 +9,9 @@ QUOTE="synthetic typed memory"
 def proposal(sources):
  ref=sources[-1]["ref"]
  return {"claims":[
-   {"id":"a","subject":"lamp","predicate":"remembered as","value":"a memory","status":"reported","sources":[{"ref":ref,"excerpt":QUOTE}]},
-   {"id":"b","subject":"lamp","predicate":"made in","value":"1901","status":"reported","sources":[{"ref":ref,"excerpt":"made in 1901"}]},
-   {"id":"c","subject":"lamp","predicate":"owner","value":"not known","status":"unknown","sources":[]}],
+   {"id":"a","subject":"lamp","predicate":"remembered as","value":"a memory","status":"reported","conflict":"","sources":[{"ref":ref,"excerpt":QUOTE}]},
+   {"id":"b","subject":"lamp","predicate":"made in","value":"1901","status":"reported","conflict":"","sources":[{"ref":ref,"excerpt":"made in 1901"}]},
+   {"id":"c","subject":"lamp","predicate":"owner","value":"not known","status":"unknown","conflict":"","sources":[]}],
   "blocks":[{"text":"A relative shared a memory.","claim_ids":["a"]},{"text":"It was made in 1901.","claim_ids":["b"]},{"text":"Its owner is not known.","claim_ids":["c"]}]}
 
 def draft(app,owner,c,h,ch):
@@ -25,7 +25,7 @@ def test_unsupported_claims_removed_and_curator_approval_required(flow):
  app,owner,c,h,ch,*_=flow
  story,_=draft(app,owner,c,h,ch)
  assert story["status"]=="draft"
- assert [b["text"] for b in story["blocks"]]==["A relative shared a memory.","Its owner is not known."]
+ assert [b["text"] for b in story["blocks"]]==["A relative shared a memory.","Not known yet: lamp, owner."]
  assert {x["status"] for x in story["claims"]}=={"reported","unknown"}
  assert "1901" not in str(story)
  assert [s["excerpt"] for x in story["claims"] for s in x["sources"]]==[QUOTE]
@@ -64,3 +64,20 @@ def test_evidence_change_during_generation_discards_draft(flow):
  owner.post("/api/v1/exhibits/draft/story/generate",headers={**h,"Idempotency-Key":str(uuid4())})
  app.state.process_jobs_once()
  with app.state.sessions() as db:assert db.scalar(select(func.count()).select_from(Story))==0
+
+def test_two_accounts_stay_separate_and_unresolved(flow):
+ app,owner,c,h,ch,invite,qs,_=flow
+ consent(c,ch);c.post("/api/v1/interview/contribution",data={"text":"Bought in 1978."},headers=ch);submit(c,ch)
+ second=owner.post(f"/api/v1/questions/{qs[0]['id']}/invitations",json={"recipient_label":"Uncle"},headers=h).json()
+ c.post("/api/v1/invitations/exchange",json={"token":second["url"].split("#token=")[1]},headers=ch)
+ consent(c,ch);c.post("/api/v1/interview/contribution",data={"text":"Bought in 1982."},headers=ch);submit(c,ch)
+ def two(sources):
+  claim=lambda i,ref,year:{"id":i,"subject":"lamp","predicate":"bought in","value":year,"status":"reported","conflict":"year" if ref=="S1" else "","sources":[{"ref":ref,"excerpt":f"Bought in {year}."}]}
+  return {"claims":[claim("a","S1","1978"),claim("b","S2","1982")],"blocks":[{"text":"It was bought in 1978.","claim_ids":["a"]}]}
+ app.state.sarvam_provider.story_output=two
+ owner.post("/api/v1/exhibits/draft/story/generate",headers={**h,"Idempotency-Key":str(uuid4())});app.state.process_jobs_once()
+ story=owner.get("/api/v1/exhibits/draft/story").json()["story"]
+ assert {x["status"] for x in story["claims"]}=={"conflicted"}
+ [block]=story["blocks"]
+ assert block["locked"] and "1978" in block["text"] and "1982" in block["text"] and "Uncle" in block["text"]
+ assert owner.patch(f"/api/v1/stories/{story['id']}",json={"revision":1,"blocks":[]},headers=h).status_code==422
