@@ -51,7 +51,8 @@ it("gives viewers the story and sources without curator controls", async () => {
   api.request.mockResolvedValue({ story: { ...story, status: "approved" } });
   render(<StoryPanel exhibitId="e" csrf="t" curator={false} />);
   await screen.findByText("A memory.");
-  expect(screen.getByText("for festivals")).toBeTruthy();
+  expect(screen.getAllByText("for festivals").length).toBeGreaterThan(0);
+  expect(screen.getByText("used for → festivals")).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
 });
 it("shows both conflicting accounts as unresolved", async () => {

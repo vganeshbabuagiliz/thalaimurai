@@ -1243,3 +1243,21 @@ input[type="checkbox"] {
   padding: 0.75rem;
   margin-bottom: 1rem;
 }
+
+.relations {
+  list-style: none;
+  padding: 0;
+}
+.relations li {
+  border-left: 3px solid currentColor;
+  padding-left: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.relations li.conflicted,
+.relations li.unknown {
+  border-left-style: dashed;
+}
+.relations summary {
+  min-height: 48px;
+  cursor: pointer;
+}
