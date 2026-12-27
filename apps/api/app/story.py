@@ -1,0 +1,201 @@
+"""Source-linked story drafts. The model proposes; this module keeps only what the sources support."""
+from uuid import UUID
+
+from fastapi import Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from .interviews import CONSENT_VERSION, add_job, audio_response, job_json
+from .models import Asset, Claim, ClaimSource, Contribution, Exhibit, Invitation, Story, TranscriptVersion, User, new_id
+
+CONTEXT_REF = "S0"
+
+
+def gather_sources(session, item):
+    """Curator context plus submitted answers whose consent covers story use. Refs hide names from the provider."""
+    sources = []
+    if item.context.strip():
+        sources.append({"ref": CONTEXT_REF, "contribution_id": None, "text": item.context.strip()})
+    rows = session.execute(
+        select(Contribution, TranscriptVersion.text)
+        .join(TranscriptVersion, TranscriptVersion.contribution_id == Contribution.id)
+        .where(Contribution.museum_id == item.museum_id, Contribution.exhibit_id == item.id,
+               Contribution.state == "submitted", Contribution.deleted_at.is_(None),
+               Contribution.consent_version == CONSENT_VERSION, TranscriptVersion.accepted.is_(True))
+        .order_by(Contribution.submitted_at, Contribution.id)).all()
+    for number, (contribution, text) in enumerate(rows, 1):
+        sources.append({"ref": f"S{number}", "contribution_id": contribution.id, "text": text})
+    return sources
+
+
+def save_story(session, item, sources, output, model):
+    """Persist a draft, dropping every claim whose quote is not verbatim in the source it names."""
+    by_ref = {source["ref"]: source for source in sources}
+    story = Story(id=new_id(), museum_id=item.museum_id, exhibit_id=item.id, evidence_revision=item.evidence_revision,
+                  blocks=[], source_ids=[s["contribution_id"] for s in sources if s["contribution_id"]], model=model)
+    scope = {"museum_id": item.museum_id, "exhibit_id": item.id}
+    claims, links = {}, []
+    for proposed in output.claims:
+        found = [(by_ref[c.ref], c.excerpt.strip()) for c in proposed.sources
+                 if c.ref in by_ref and c.excerpt.strip() and c.excerpt.strip() in by_ref[c.ref]["text"]]
+        if proposed.status != "unknown" and not found:
+            continue
+        claim = Claim(id=new_id(), story_id=story.id, subject=proposed.subject, predicate=proposed.predicate,
+                      value=proposed.value, status="unknown" if proposed.status == "unknown" else "reported", **scope)
+        claims[proposed.id] = claim
+        if claim.status != "unknown":
+            links += [ClaimSource(claim_id=claim.id, contribution_id=s["contribution_id"], excerpt=excerpt, **scope) for s, excerpt in found]
+    blocks = []
+    for block in output.blocks:
+        cited = [claims[ref].id for ref in block.claim_ids if ref in claims]
+        # A block with any unsupported citation may assert the dropped claim, so it is removed whole.
+        if cited and len(cited) == len(block.claim_ids):
+            blocks.append({"id": new_id(), "text": block.text.strip(), "claim_ids": cited, "locked": False})
+    story.blocks = blocks
+    session.add(story)
+    session.flush()
+    session.add_all(claims.values())
+    session.flush()
+    session.add_all(links)
+    return story
+
+
+def invalidate(session, contribution):
+    """A withdrawn answer takes every story generated from it with it, including claims and quotes."""
+    item = session.scalar(select(Exhibit).where(Exhibit.id == contribution.exhibit_id).with_for_update())
+    item.evidence_revision += 1
+    for story in session.scalars(select(Story).where(Story.exhibit_id == item.id).with_for_update()).all():
+        if contribution.id not in story.source_ids:
+            continue
+        if story.status == "approved":
+            item.status = "draft"
+        story.status = "withdrawn"
+        story.blocks = []
+        story.quest = None
+        ids = list(session.scalars(select(Claim.id).where(Claim.story_id == story.id)))
+        session.execute(delete(ClaimSource).where(ClaimSource.claim_id.in_(ids)))
+        session.execute(delete(Claim).where(Claim.story_id == story.id))
+
+
+class BlockEdit(BaseModel):
+    id: str
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class StoryEdit(BaseModel):
+    revision: int
+    blocks: list[BlockEdit] = Field(max_length=30)
+
+
+class Approval(BaseModel):
+    revision: int
+
+
+def register_story_routes(app, db, actor, mutation, membership, storage):
+    def access(session, exhibit_id, user, curator=False):
+        item = session.get(Exhibit, exhibit_id)
+        if not item:
+            raise HTTPException(404, "This private resource is unavailable.")
+        member = membership(session, item.museum_id, user.id, curator=curator)
+        return item, member.role == "curator"
+
+    def locked_draft(session, story_id, user, revision):
+        story = session.get(Story, story_id)
+        if not story:
+            raise HTTPException(404, "This story is unavailable.")
+        access(session, story.exhibit_id, user, curator=True)
+        item = session.scalar(select(Exhibit).where(Exhibit.id == story.exhibit_id).with_for_update().execution_options(populate_existing=True))
+        session.refresh(story, with_for_update=True)
+        if story.status != "draft" or story.revision != revision:
+            raise HTTPException(409, "This draft has changed. Refresh it before continuing.")
+        if story.evidence_revision != item.evidence_revision:
+            raise HTTPException(409, "New evidence is available. Create an updated draft and review it.")
+        return item, story
+
+    def story_json(session, item, story, curator):
+        if not story:
+            return None
+        labels, audio = {}, {}
+        rows = session.execute(select(Contribution, Invitation.recipient_label).join(Invitation, Invitation.id == Contribution.invite_id)
+                               .where(Contribution.exhibit_id == item.id, Contribution.deleted_at.is_(None))).all()
+        for contribution, label in rows:
+            labels[contribution.id] = label or "Relative"
+            if contribution.original_asset_id:
+                audio[contribution.id] = f"/api/v1/stories/{story.id}/sources/{contribution.id}/audio"
+        claims = []
+        for claim in session.scalars(select(Claim).where(Claim.story_id == story.id).order_by(Claim.subject, Claim.predicate, Claim.id)).all():
+            sources = [{"label": labels.get(s.contribution_id, "Object description from the curator") if s.contribution_id else "Object description from the curator",
+                        "excerpt": s.excerpt, "audio_url": audio.get(s.contribution_id)}
+                       for s in session.scalars(select(ClaimSource).where(ClaimSource.claim_id == claim.id).order_by(ClaimSource.id)).all()]
+            claims.append({"id": claim.id, "subject": claim.subject, "predicate": claim.predicate, "value": claim.value,
+                           "status": claim.status, "conflict_group": claim.conflict_group, "sources": sources})
+        return {"id": story.id, "status": story.status, "revision": story.revision, "stale": story.evidence_revision != item.evidence_revision,
+                "blocks": story.blocks, "claims": claims, "quest": story.quest if curator else None}
+
+    @app.get("/api/v1/exhibits/{exhibit_id}/story")
+    def read_story(exhibit_id: str, user: User = Depends(actor), session: Session = Depends(db)):
+        item, curator = access(session, exhibit_id, user)
+        query = select(Story).where(Story.exhibit_id == item.id).order_by(Story.created_at.desc())
+        published = session.scalar(query.where(Story.status == "approved").limit(1))
+        if not curator:
+            if item.status != "published":
+                raise HTTPException(404, "This private resource is unavailable.")
+            return {"story": story_json(session, item, published, False)}
+        latest = session.scalar(query.limit(1))
+        return {"story": story_json(session, item, latest, True), "published": bool(published)}
+
+    @app.post("/api/v1/exhibits/{exhibit_id}/story/generate", status_code=202, dependencies=[Depends(mutation)])
+    def generate(request: Request, exhibit_id: str, user: User = Depends(actor), session: Session = Depends(db)):
+        item, _ = access(session, exhibit_id, user, curator=True)
+        try:
+            key = str(UUID(request.headers.get("Idempotency-Key", "")))
+        except ValueError:
+            raise HTTPException(400, "Refresh the story screen and try again.")
+        if not any(s["contribution_id"] for s in gather_sources(session, item)):
+            raise HTTPException(409, "A story needs at least one reviewed family answer recorded under the current consent.")
+        job = add_job(session, item.museum_id, item.id, "story", user.id + ":" + key)
+        if job.exhibit_id != item.id:
+            raise HTTPException(409, "This request was already used for another object.")
+        session.commit()
+        return job_json(job)
+
+    @app.patch("/api/v1/stories/{story_id}", dependencies=[Depends(mutation)])
+    def edit_story(story_id: str, data: StoryEdit, user: User = Depends(actor), session: Session = Depends(db)):
+        item, story = locked_draft(session, story_id, user, data.revision)
+        edits = {b.id: b.text.strip() for b in data.blocks}
+        current = {b["id"]: b for b in story.blocks}
+        if not set(edits) <= set(current) or not all(edits.values()):
+            raise HTTPException(422, "Edit or remove existing sentences. New statements need a family source.")
+        if any(b["locked"] and edits.get(b["id"]) != b["text"] for b in story.blocks):
+            raise HTTPException(422, "Differing memories stay as recorded and cannot be edited or removed.")
+        story.blocks = [{**b, "text": edits[b["id"]]} for b in story.blocks if b["id"] in edits]
+        story.revision += 1
+        session.commit()
+        return story_json(session, item, story, True)
+
+    @app.post("/api/v1/stories/{story_id}/approve", dependencies=[Depends(mutation)])
+    def approve(story_id: str, data: Approval, user: User = Depends(actor), session: Session = Depends(db)):
+        item, story = locked_draft(session, story_id, user, data.revision)
+        if not story.blocks:
+            raise HTTPException(409, "There is no source-backed text to publish.")
+        for other in session.scalars(select(Story).where(Story.exhibit_id == item.id, Story.status == "approved")).all():
+            other.status = "superseded"
+        story.status = "approved"
+        item.status = "published"
+        session.commit()
+        return story_json(session, item, story, True)
+
+    @app.get("/api/v1/stories/{story_id}/sources/{contribution_id}/audio")
+    def source_audio(request: Request, story_id: str, contribution_id: str, user: User = Depends(actor), session: Session = Depends(db)):
+        story = session.get(Story, story_id)
+        if not story:
+            raise HTTPException(404, "This recording is unavailable.")
+        item, curator = access(session, story.exhibit_id, user)
+        cited = session.scalar(select(ClaimSource.id).join(Claim, Claim.id == ClaimSource.claim_id)
+                               .where(Claim.story_id == story.id, ClaimSource.contribution_id == contribution_id).limit(1))
+        contribution = session.get(Contribution, contribution_id)
+        allowed = curator or (story.status == "approved" and item.status == "published")
+        if not (allowed and cited and contribution and not contribution.deleted_at and contribution.original_asset_id):
+            raise HTTPException(404, "This recording is unavailable.")
+        return audio_response(request, storage().get(session.get(Asset, contribution.original_asset_id).blob_key), session.get(Asset, contribution.original_asset_id).mime)

@@ -16,6 +16,7 @@ import {
 import CaptureForm, { type CapturedExhibit } from "./capture-form";
 import EvidencePanel from "./evidence-panel";
 import InvestigationPanel from "./investigation-panel";
+import StoryPanel from "./story-panel";
 import { ApiError, request } from "../lib/api";
 
 type Museum = { id: string; title: string; role: string };
@@ -616,6 +617,12 @@ export default function MuseumApp() {
                       </div>
                     </section>
                   </article>
+                  <StoryPanel
+                    key={`story-${active.id}`}
+                    exhibitId={active.id}
+                    csrf={person.csrf_token}
+                    curator={curator}
+                  />
                   {curator && (
                     <div className="exhibit-workspace">
                       <InvestigationPanel

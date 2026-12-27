@@ -1224,3 +1224,16 @@ input[type="checkbox"] {
   width: 100%;
   min-width: 0;
 }
+
+.source {
+  margin: 0.75rem 0;
+}
+.source blockquote {
+  margin: 0 0 0.25rem;
+  padding-left: 0.75rem;
+  border-left: 3px solid currentColor;
+}
+.source audio,
+.story textarea {
+  width: 100%;
+}

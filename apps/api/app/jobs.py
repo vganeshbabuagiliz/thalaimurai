@@ -8,6 +8,7 @@ from .models import Exhibit, Asset, Contribution, InterviewQuestion, Invitation,
 from .interviews import withdraw, invitation_active,now
 from .sarvam import ProviderError,QuestionSet
 from .media import MediaUnavailable
+from .story import gather_sources,save_story
 
 logger=logging.getLogger(__name__)
 
@@ -56,6 +57,12 @@ def process_one(app):
    text=(inv.question_ta if language=="ta-IN" else inv.question_en) if c and kind=="tts" else None
   if kind=="questions":output=QuestionSet.model_validate({"questions":provider.questions(payload["title"],payload["context"])}).questions
   elif kind=="tts":output=provider.speak(text,language)
+  elif kind=="story":
+   with sessions() as db:
+    item=db.get(Exhibit,db.get(ProcessingJob,job_id).exhibit_id)
+    title,evidence_revision,sources=item.title,item.evidence_revision,gather_sources(db,item)
+   if not any(s["contribution_id"] for s in sources):raise ProviderError("source_unavailable")
+   output=provider.story(title,[{"ref":s["ref"],"text":s["text"]} for s in sources])
   elif kind=="deletion":
    for key in payload.get("keys",[]):app.state.get_storage().delete(key)
    output=True
@@ -93,7 +100,7 @@ def process_one(app):
    if c and kind!="deletion":
     inv=db.scalar(select(Invitation).where(Invitation.id==c.invite_id).with_for_update())
    if c:c=db.scalar(select(Contribution).where(Contribution.id==c.id).with_for_update().execution_options(populate_existing=True))
-   if kind=="questions":db.scalar(select(Exhibit).where(Exhibit.id==db.get(ProcessingJob,job_id).exhibit_id).with_for_update())
+   if kind in ("questions","story"):item=db.scalar(select(Exhibit).where(Exhibit.id==db.get(ProcessingJob,job_id).exhibit_id).with_for_update())
    j=db.scalar(select(ProcessingJob).where(ProcessingJob.id==job_id).with_for_update().execution_options(populate_existing=True))
    if j.status!="running" or j.payload.get("_claim")!=claim_id:return True
    if c and kind!="deletion":
@@ -104,6 +111,10 @@ def process_one(app):
     if not newer:
      for q in db.scalars(select(InterviewQuestion).where(InterviewQuestion.museum_id==j.museum_id,InterviewQuestion.exhibit_id==j.exhibit_id,InterviewQuestion.active.is_(True))).all():q.active=False
      for q in output:db.add(InterviewQuestion(museum_id=j.museum_id,exhibit_id=j.exhibit_id,text_en=q.en,text_ta=q.ta,model=provider.question_model,generation_key=j.id))
+   elif kind=="story":
+    # Evidence that changed during the call makes this draft obsolete; the change queued its own job.
+    if item.evidence_revision!=evidence_revision:j.status="cancelled";db.commit();return True
+    save_story(db,item,sources,output,provider.question_model)
    elif kind=="tts":
     if not c.prompt_asset_id:
      asset_id=new_id();key=f"{c.museum_id}/{c.exhibit_id}/{asset_id}/question.wav";app.state.get_storage().put(key,output,"audio/wav")

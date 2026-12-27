@@ -19,6 +19,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from .evidence import register_evidence_routes
 from .interviews import register_interview_routes
 from .jobs import worker, process_one
+from .story import register_story_routes
 from .sarvam import SarvamProvider
 from .models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum, User, new_id
 from .media import AzureImageStore, CaptureBodyLimit, MAX_IMAGE_BYTES, MediaUnavailable, prepare_image
@@ -338,4 +339,5 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
     app.state.get_storage = storage
     register_evidence_routes(app, db, actor, mutation, membership, storage)
     register_interview_routes(app, db, actor, mutation, membership, storage, session_secret, origin)
+    register_story_routes(app, db, actor, mutation, membership, storage)
     return app

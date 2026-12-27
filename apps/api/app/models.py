@@ -183,3 +183,44 @@ class RemovalReceipt(Base):
     exhibit_id: Mapped[str] = mapped_column(String(36))
     contribution_id: Mapped[str] = mapped_column(String(36), unique=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+
+
+class Story(Base):
+    __tablename__ = "stories"
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id"], ["exhibits.museum_id", "exhibits.id"]), UniqueConstraint("museum_id", "exhibit_id", "id"))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    museum_id: Mapped[str] = mapped_column(String(36))
+    exhibit_id: Mapped[str] = mapped_column(String(36), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="draft")
+    revision: Mapped[int] = mapped_column(default=1)
+    evidence_revision: Mapped[int] = mapped_column()
+    blocks: Mapped[list] = mapped_column(JSON)
+    quest: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    source_ids: Mapped[list] = mapped_column(JSON)
+    model: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class Claim(Base):
+    __tablename__ = "claims"
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id", "story_id"], ["stories.museum_id", "stories.exhibit_id", "stories.id"]), UniqueConstraint("museum_id", "exhibit_id", "id"))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    museum_id: Mapped[str] = mapped_column(String(36))
+    exhibit_id: Mapped[str] = mapped_column(String(36))
+    story_id: Mapped[str] = mapped_column(String(36), index=True)
+    subject: Mapped[str] = mapped_column(String(160))
+    predicate: Mapped[str] = mapped_column(String(80))
+    value: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(20))
+    conflict_group: Mapped[str | None] = mapped_column(String(80), nullable=True)
+
+
+class ClaimSource(Base):
+    __tablename__ = "claim_sources"
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id", "claim_id"], ["claims.museum_id", "claims.exhibit_id", "claims.id"]), ForeignKeyConstraint(["museum_id", "exhibit_id", "contribution_id"], ["contributions.museum_id", "contributions.exhibit_id", "contributions.id"]))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    museum_id: Mapped[str] = mapped_column(String(36))
+    exhibit_id: Mapped[str] = mapped_column(String(36))
+    claim_id: Mapped[str] = mapped_column(String(36), index=True)
+    contribution_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    excerpt: Mapped[str] = mapped_column(Text)

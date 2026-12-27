@@ -17,8 +17,8 @@ from .audio import MAX_AUDIO_BYTES, normalize_audio
 from .media import MediaUnavailable
 from .models import Asset, Contribution, Exhibit, InterviewQuestion, Invitation, ProcessingJob, RemovalReceipt, TranscriptVersion, User, new_id
 
-CONSENT_VERSION="interview-2026-12-v2"
-CONSENT_TEXT="Your answer and original recording will be stored in this private family museum. The curator can play your submitted recording. Sarvam processes recordings for transcription and produces question audio. You can review and correct the transcript before submitting. Save your separate private removal link after submission. Removal withdraws access immediately; storage cleanup and provider/backup retention are reported separately."
+CONSENT_VERSION="interview-2026-12-v3"
+CONSENT_TEXT="Your answer and original recording will be stored in this private family museum. The curator can play your submitted recording. If the curator approves a story that uses your answer, invited museum members can read quoted words and play the recording. Sarvam processes recordings for transcription, produces question audio and uses your reviewed text to draft the story. You can review and correct the transcript before submitting. Save your separate private removal link after submission. Removal withdraws access immediately; storage cleanup and provider/backup retention are reported separately."
 
 # Outlives the 1-hour sign-in session so a relative can come back for as long as the invitation lasts.
 ACTOR_COOKIE="thalaimurai_interviewer"
@@ -57,6 +57,9 @@ def withdraw(session,c):
   for key in asset_ids:
    asset=session.get(Asset,key)
    if asset:keys.append(asset.blob_key)
+  if c.submitted_at:
+   from .story import invalidate
+   invalidate(session,c)
   c.deleted_at=now();c.state="deleted_cleanup_pending";c.original_asset_id=None;c.prompt_asset_id=None;c.normalized_blob_key=None
   session.execute(delete(TranscriptVersion).where(TranscriptVersion.contribution_id==c.id))
   for job in session.scalars(select(ProcessingJob).where(ProcessingJob.contribution_id==c.id,ProcessingJob.kind!="deletion")).all():job.status="cancelled"
@@ -65,6 +68,20 @@ def withdraw(session,c):
    asset=session.get(Asset,key)
    if asset:session.delete(asset)
   add_job(session,c.museum_id,c.exhibit_id,"deletion",c.id,contribution_id=c.id,payload={"keys":keys})
+
+def audio_response(request,raw,mime):
+  headers={"Accept-Ranges":"bytes","Content-Disposition":'inline; filename="recording"'};status=200
+  value=request.headers.get("range")
+  if value:
+   try:
+    if not value.startswith("bytes=") or "," in value:raise ValueError()
+    start,end=value[6:].split("-",1)
+    if not start:lo=max(0,len(raw)-int(end));hi=len(raw)-1
+    else:lo=int(start);hi=min(int(end) if end else len(raw)-1,len(raw)-1)
+    if lo<0 or lo>=len(raw) or hi<lo:raise ValueError()
+   except ValueError:raise HTTPException(416,"This audio range is unavailable.")
+   headers["Content-Range"]=f"bytes {lo}-{hi}/{len(raw)}";raw=raw[lo:hi+1];status=206
+  return Response(raw,status_code=status,media_type=mime,headers=headers)
 
 def register_interview_routes(app,db,actor,mutation,membership,storage,secret,origin):
  def curator_exhibit(session,exhibit_id,user):
@@ -258,28 +275,16 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
   if not versions or versions[-1].id!=data.transcript_id:raise HTTPException(409,"The transcript changed. Review the current version before submitting.")
   versions[-1].accepted=True;c.state="submitted";c.submitted_at=now();inv.finalized_at=now()
   item=session.scalar(select(Exhibit).where(Exhibit.id==c.exhibit_id).with_for_update());item.evidence_revision+=1
+  if session.scalar(select(ProcessingJob.id).where(ProcessingJob.exhibit_id==item.id,ProcessingJob.kind=="story").limit(1)):
+   add_job(session,c.museum_id,c.exhibit_id,"story","revision:"+item.id+":"+str(item.evidence_revision))
   removal=receipt_link(session,c);session.commit();return {"submitted":True,"removal_url":removal}
-
- def audio_response(request,asset):
-  raw=storage().get(asset.blob_key);headers={"Accept-Ranges":"bytes","Content-Disposition":'inline; filename="recording"'};status=200
-  value=request.headers.get("range")
-  if value:
-   try:
-    if not value.startswith("bytes=") or "," in value:raise ValueError()
-    start,end=value[6:].split("-",1)
-    if not start:lo=max(0,len(raw)-int(end));hi=len(raw)-1
-    else:lo=int(start);hi=min(int(end) if end else len(raw)-1,len(raw)-1)
-    if lo<0 or lo>=len(raw) or hi<lo:raise ValueError()
-   except ValueError:raise HTTPException(416,"This audio range is unavailable.")
-   headers["Content-Range"]=f"bytes {lo}-{hi}/{len(raw)}";raw=raw[lo:hi+1];status=206
-  return Response(raw,status_code=status,media_type=asset.mime,headers=headers)
 
  @app.get("/api/v1/interview/audio/{kind}")
  def contributor_audio(request:Request,kind:Literal["original","question"],scope=Depends(interview_scope),session:Session=Depends(db)):
   _,c=scope
   asset=session.get(Asset,(c.original_asset_id if kind=="original" else c.prompt_asset_id)) if c else None
   if not asset or asset.museum_id!=c.museum_id or asset.exhibit_id!=c.exhibit_id:raise HTTPException(404,"This recording is unavailable.")
-  return audio_response(request,asset)
+  return audio_response(request,storage().get(asset.blob_key),asset.mime)
 
  @app.get("/api/v1/jobs/{job_id}")
  def job_status(job_id:str,user:User=Depends(actor),session:Session=Depends(db)):
@@ -290,7 +295,7 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
  @app.post("/api/v1/jobs/{job_id}/retry",dependencies=[Depends(mutation)])
  def retry_job(job_id:str,user:User=Depends(actor),session:Session=Depends(db)):
   job=session.get(ProcessingJob,job_id)
-  if not job or job.kind!="questions":raise HTTPException(404,"This request is unavailable.")
+  if not job or job.kind not in ("questions","story"):raise HTTPException(404,"This request is unavailable.")
   curator_exhibit(session,job.exhibit_id,user)
   if job.status!="failed" or job.attempts>=3:raise HTTPException(409,"This request cannot be retried now.")
   job.status="queued";job.lease_until=None;job.error_code=None;session.commit();return job_json(job)
@@ -307,7 +312,7 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
  def curator_audio(request:Request,contribution_id:str,user:User=Depends(actor),session:Session=Depends(db)):
   c=session.get(Contribution,contribution_id)
   if not c or c.state!="submitted" or c.deleted_at or not c.original_asset_id:raise HTTPException(404,"This recording is unavailable.")
-  curator_exhibit(session,c.exhibit_id,user);return audio_response(request,session.get(Asset,c.original_asset_id))
+  curator_exhibit(session,c.exhibit_id,user);asset=session.get(Asset,c.original_asset_id);return audio_response(request,storage().get(asset.blob_key),asset.mime)
 
  @app.post("/api/v1/deletion/exchange",dependencies=[Depends(mutation)])
  def removal_exchange(request:Request,data:TokenInput,session:Session=Depends(db)):

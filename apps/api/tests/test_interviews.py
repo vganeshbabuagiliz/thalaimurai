@@ -8,7 +8,7 @@ from sqlalchemy import select,func
 from app.models import Contribution,Exhibit,Invitation,InterviewQuestion,ProcessingJob,TranscriptVersion,Asset
 from app.interviews import CONSENT_VERSION,now
 from app.audio import normalize_audio
-from app.sarvam import ProviderError,SarvamProvider
+from app.sarvam import ProviderError,SarvamProvider,StoryOut
 from test_access import setup,signin,ORIGIN
 from test_capture import MemoryStore
 
@@ -22,6 +22,10 @@ class Provider:
  fail=False;batch_polls=0;created=0
  def questions(self,*_):return [{"en":f"What do you remember about this object, question {i}?","ta":f"இந்தப் பொருளைப் பற்றி உங்களுக்கு என்ன நினைவிருக்கிறது {i}?"} for i in range(3)]
  def speak(self,*_):return wav()
+ story_output=None
+ def story(self,title,sources):
+  self.sources=sources
+  return StoryOut.model_validate(self.story_output(sources))
  def transcribe(self,*_):
   if self.fail:raise ProviderError("provider_network")
   return "A synthetic original memory."
