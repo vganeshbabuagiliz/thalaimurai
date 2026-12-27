@@ -20,6 +20,13 @@ Owner: Ganesh Babu V
 - UI_UX_DESIGN.md v1.0 and Thalaimurai_Wireframes.pdf: 24 screen specifications, all 14 P0 user stories mapped, 12 PDF pages; full baseline owner-approved. Static planning only.
 - Static token-pair contrast checks passed; real application accessibility and runtime testing remain pending.
 
+## Contributor lockout fixes (TH-05/TH-07), 27 December
+
+- The contributor's browser identity now has its own 7-day cookie, so reopening the invitation works after the 1-hour session expires or a curator signs in on the same browser.
+- After a failed transcription the contributor can type the answer; the original recording is kept. The retry button is hidden once attempts are used up.
+- Verified: API 55 passed, web 20 passed, typecheck and production build passed. New Tamil copy needs fluent review. Not checked in a real browser or on a phone.
+- Open for TH-08: withdrawal must also bump the exhibit's `evidence_revision`.
+
 ## Interview fixes before TH-08
 
 The owner approved the 24-hour grace period. TH-14 now schedules unsubmitted drafts for deletion 24 hours after invitation expiry and queues cleanup immediately on revocation. The API worker checks up to 20 eligible drafts per minute. Submitted answers survive invitation expiry. Withdrawal removes transcript access and queues original, normalized and prompt audio deletion. Providers and backups have separate retention policies. Story and graph propagation remain open.

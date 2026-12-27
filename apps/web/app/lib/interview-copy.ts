@@ -21,8 +21,8 @@ const tamil = {
   "Your recording is safe": "உங்கள் பதிவு பாதுகாப்பாக உள்ளது",
   "You can keep this page open or return in this browser. Longer recordings may take a few minutes.":
     "இந்தப் பக்கத்தைத் திறந்தே வைக்கலாம் அல்லது இதே உலாவியில் திரும்பி வரலாம். நீண்ட பதிவுகளுக்குச் சில நிமிடங்கள் ஆகலாம்.",
-  "Transcription could not be completed. Retry using the saved original; you do not need to record again.":
-    "பதிவை எழுத்தாக மாற்ற முடியவில்லை. சேமித்த அசல் பதிவைக் கொண்டு மீண்டும் முயலுங்கள். புதிதாகப் பதிவு செய்யத் தேவையில்லை.",
+  "Transcription could not be completed. Your original recording is saved, so you do not need to record again. You can type your answer below.":
+    "பதிவை எழுத்தாக மாற்ற முடியவில்லை. உங்கள் அசல் பதிவு சேமிக்கப்பட்டுள்ளது, புதிதாகப் பதிவு செய்யத் தேவையில்லை. கீழே உங்கள் பதிலை எழுதலாம்.",
   "Retry transcription": "மீண்டும் எழுத்தாக மாற்று",
   "Original recording": "அசல் குரல் பதிவு",
   "Original machine transcript · may contain errors":

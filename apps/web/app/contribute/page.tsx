@@ -17,7 +17,7 @@ type Interview = {
     audio_url: string | null;
     question_audio_url: string | null;
     transcripts: Version[];
-    jobs: { kind: string; status: string; error_code?: string }[];
+    jobs: { kind: string; status: string; error_code?: string; retryable?: boolean }[];
   };
 };
 export default function Contribute() {
@@ -558,7 +558,7 @@ export default function Contribute() {
                             "You can keep this page open or return in this browser. Longer recordings may take a few minutes.",
                           )
                         : t(
-                            "Transcription could not be completed. Retry using the saved original; you do not need to record again.",
+                            "Transcription could not be completed. Your original recording is saved, so you do not need to record again. You can type your answer below.",
                           )}
                     </p>
                     {data.contribution?.audio_url && (
@@ -569,7 +569,32 @@ export default function Contribute() {
                       />
                     )}{" "}
                     {data.state === "transcription_failed" && (
+                      <label>
+                        Or type your answer /{" "}
+                        <span lang="ta">அல்லது உங்கள் பதிலை எழுதுங்கள்</span>
+                        <textarea
+                          lang={ta ? "ta" : "en"}
+                          maxLength={10000}
+                          value={typed}
+                          onChange={(e) => setTyped(e.target.value)}
+                        />
+                      </label>
+                    )}
+                    {data.state === "transcription_failed" && (
                       <button
+                        disabled={busy || !typed.trim()}
+                        onClick={() => void save()}
+                      >
+                        {busy ? t("Saving…") : t("Save answer for review")}
+                      </button>
+                    )}{" "}
+                    {data.state === "transcription_failed" &&
+                      !data.contribution?.jobs.some(
+                        (j) =>
+                          j.kind === "transcription" && j.retryable === false,
+                      ) && (
+                      <button
+                        className="quiet"
                         disabled={busy}
                         onClick={() =>
                           void action(async () => {

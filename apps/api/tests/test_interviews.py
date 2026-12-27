@@ -233,3 +233,20 @@ def test_batch_deadline(flow):
  c.post("/api/v1/interview/transcribe/retry",headers=ch)
  app.state.process_jobs_once()
  assert c.get("/api/v1/interview").json()["state"]=="review_ready"
+
+def test_relative_returns_after_session_expiry(flow):
+ app,owner,c,h,ch,invite,*_=flow;consent(c,ch)
+ c.cookies.delete("thalaimurai_session")
+ ch["X-CSRF-Token"]=c.get("/api/v1/auth/options").json()["csrf_token"]
+ assert c.post("/api/v1/invitations/exchange",json={"token":invite["url"].split("#token=")[1]},headers=ch).status_code==200
+ assert typed(c,ch).status_code==200
+
+def test_typed_answer_after_failed_transcription(flow):
+ app,owner,c,h,ch,*_=flow;consent(c,ch);audio(c,ch)
+ assert typed(c,ch).status_code==409
+ app.state.sarvam_provider.fail=True;app.state.process_jobs_once()
+ assert typed(c,ch).status_code==200
+ assert typed(c,ch).status_code==200
+ assert c.post("/api/v1/interview/transcribe/retry",headers=ch).status_code==409
+ assert c.get("/api/v1/interview/audio/original").content==wav()
+ assert submit(c,ch).status_code==200

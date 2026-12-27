@@ -20,6 +20,9 @@ from .models import Asset, Contribution, Exhibit, InterviewQuestion, Invitation,
 CONSENT_VERSION="interview-2026-12-v2"
 CONSENT_TEXT="Your answer and original recording will be stored in this private family museum. The curator can play your submitted recording. Sarvam processes recordings for transcription and produces question audio. You can review and correct the transcript before submitting. Save your separate private removal link after submission. Removal withdraws access immediately; storage cleanup and provider/backup retention are reported separately."
 
+# Outlives the 1-hour sign-in session so a relative can come back for as long as the invitation lasts.
+ACTOR_COOKIE="thalaimurai_interviewer"
+
 def now(): return datetime.now(timezone.utc)
 def aware(value): return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 def token_hash(secret,token,purpose="invite"): return hmac.new(secret.encode(),(purpose+":"+token).encode(),sha256).hexdigest()
@@ -69,7 +72,7 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
   if not item:raise HTTPException(404,"This private resource is unavailable.")
   membership(session,item.museum_id,user.id,curator=True);return item
  def contribution_for(session,invite):return session.scalar(select(Contribution).where(Contribution.invite_id==invite.id).with_for_update().execution_options(populate_existing=True))
- def claim(request):return token_hash(secret,request.session.get("interview_actor",""),"actor")
+ def claim(request):return token_hash(secret,request.state.actor if hasattr(request.state,"actor") else request.cookies.get(ACTOR_COOKIE,""),"actor")
  def interview_scope(request:Request,session:Session=Depends(db)):
   inv=session.scalar(select(Invitation).where(Invitation.id==request.session.get("interview_id","")).with_for_update().execution_options(populate_existing=True))
   if not invitation_active(inv):raise HTTPException(404,"This invitation is unavailable. Ask the person who shared it for a new link.")
@@ -144,13 +147,15 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
   session.commit();return invite_json(inv)
 
  @app.post("/api/v1/invitations/exchange",dependencies=[Depends(mutation)])
- def exchange(request:Request,data:TokenInput,session:Session=Depends(db)):
+ def exchange(request:Request,response:Response,data:TokenInput,session:Session=Depends(db)):
   inv=session.scalar(select(Invitation).where(Invitation.token_hash==token_hash(secret,data.token)))
   if not invitation_active(inv):raise HTTPException(404,"This invitation is unavailable. Ask the person who shared it for a new link.")
-  request.session.setdefault("interview_actor",secrets.token_urlsafe(32))
+  request.state.actor=request.cookies.get(ACTOR_COOKIE) or secrets.token_urlsafe(32)
   c=contribution_for(session,inv)
   if c and (not secrets.compare_digest(c.claim_hash,claim(request)) or c.deleted_at):raise HTTPException(404,"This invitation is unavailable in this browser.")
-  request.session["interview_id"]=inv.id;return {"ready":True}
+  request.session["interview_id"]=inv.id
+  response.set_cookie(ACTOR_COOKIE,request.state.actor,max_age=7*24*3600,path="/api/v1",httponly=True,samesite="lax",secure=origin.startswith("https:"))
+  return {"ready":True}
 
  @app.get("/api/v1/interview")
  def interview(scope=Depends(interview_scope),session:Session=Depends(db)):
@@ -183,7 +188,8 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
   if kind=="transcription" and not c.original_asset_id:raise HTTPException(409,"Save a recording before requesting transcription.")
   job=add_job(session,c.museum_id,c.exhibit_id,kind,c.id,contribution_id=c.id)
   if job.status=="failed":
-   if job.attempts>=3:raise HTTPException(429,"This request has failed repeatedly. Please try again later with your curator.")
+   if kind=="transcription" and c.state=="review_ready":raise HTTPException(409,"Your typed answer is saved. Review it before submitting.")
+   if job.attempts>=3:raise HTTPException(429,"This request has failed repeatedly. You can type your answer or read the question instead.")
    job.status="queued";job.error_code=None;job.lease_until=None;job.provider_job_id=None;job.payload={}
    if kind=="transcription":c.state="uploaded"
   session.commit();return job_json(job)
@@ -200,10 +206,10 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
   if audio is None:
    value=(text or "").strip()
    if not value:raise HTTPException(422,"Record an answer or type a response.")
-   if c.original_asset_id:raise HTTPException(409,"Your recording is saved. Review its transcript or retry transcription.")
    if existing:
     if existing[-1].text==value:return {"saved":True}
     raise HTTPException(409,"Your typed answer is saved. Use transcript review to edit it.")
+   if c.original_asset_id and c.state!="transcription_failed":raise HTTPException(409,"Your recording is saved. Review its transcript or retry transcription.")
    session.add(TranscriptVersion(museum_id=c.museum_id,exhibit_id=c.exhibit_id,contribution_id=c.id,kind="typed",text=value,model="contributor"));c.state="review_ready";session.commit();return {"saved":True}
   if text and text.strip():raise HTTPException(422,"Choose either a recording or a typed answer.")
   raw=audio.file.read(MAX_AUDIO_BYTES+1);mime=(audio.content_type or "").split(";")[0]

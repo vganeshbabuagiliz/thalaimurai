@@ -302,3 +302,36 @@ it("reports exhausted cleanup in the contribution language", async () => {
   render(<Remove />);
   await screen.findByText(/நீக்க உதவி தேவை/);
 });
+it("offers a typed answer once transcription retries are used up", async () => {
+  api.request.mockImplementation(async (p: string) =>
+    p === "/auth/options"
+      ? { csrf_token: "test" }
+      : {
+          ...base,
+          state: "transcription_failed",
+          contribution: {
+            transcripts: [],
+            jobs: [
+              { kind: "transcription", status: "failed", retryable: false },
+            ],
+            audio_url: "/saved",
+          },
+        },
+  );
+  render(<Contribute />);
+  fireEvent.change(await screen.findByRole("textbox"), {
+    target: { value: "A typed memory" },
+  });
+  expect(
+    screen.queryByRole("button", { name: "Retry transcription" }),
+  ).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Save answer for review" }),
+  );
+  await waitFor(() =>
+    expect(api.request).toHaveBeenCalledWith(
+      "/interview/contribution",
+      expect.anything(),
+    ),
+  );
+});
