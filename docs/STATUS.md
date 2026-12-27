@@ -20,6 +20,16 @@ Owner: Ganesh Babu V
 - UI_UX_DESIGN.md v1.0 and Thalaimurai_Wireframes.pdf: 24 screen specifications, all 14 P0 user stories mapped, 12 PDF pages; full baseline owner-approved. Static planning only.
 - Static token-pair contrast checks passed; real application accessibility and runtime testing remain pending.
 
+## Code review fixes (TH-08/TH-09), 27 December
+
+- A verbatim quote is no longer enough: a second Sarvam 105B check must agree that the quotes state each claim and each story sentence, or it is dropped. Unsupported claims can no longer reach a draft unless the model check itself is wrong.
+- A curator's reworded sentence is checked against its own quotes before saving. If the check is unavailable, nothing is saved.
+- A separate pass looks for disagreements worded differently (bought at a fair / received as a gift), alongside the existing label and number rules.
+- Sarvam JSON mode sometimes returned incomplete output, including on the TH-08 drafting call; a missing last brace is repaired and other invalid output retried.
+- Verified: API 64 passed; `tools/verify_evidence_check.py` (planted errors) and `tools/verify_story.py` each passed 6 of 6 real runs. Fictional text only, small sample.
+- Limits: the check is the same model judging itself, it sometimes rejects a true statement, and it can miss disagreements. Curator review is still required. Drafts created before this change were not re-checked; create them again.
+- Owner approved the English consent `interview-2026-12-v3` wording on 27 December. The Tamil version still needs fluent review.
+
 ## TH-08 to TH-11, 27 December
 
 | Story | State |
@@ -32,7 +42,7 @@ Owner: Ganesh Babu V
 Verification: API 60 passed, web 24 passed, typecheck and build passed. `tools/verify_story.py` passed with real Sarvam 105B, local PostgreSQL and the Blob emulator (fictional typed answers). Curator story panel checked in a browser at 375px. Not checked: viewer account in a browser, a real phone, real Azure.
 
 Decisions needing owner review:
-- Consent is now `interview-2026-12-v3`: it adds story drafting by Sarvam and playback/quotes for invited members after approval. Only v3 answers are used in stories. English and Tamil wording need approval and fluent review.
+- Consent is now `interview-2026-12-v3`: it adds story drafting by Sarvam and playback/quotes for invited members after approval. Only v3 answers are used in stories. Owner approved the English wording on 27 December; Tamil still needs fluent review.
 - Story text is English only (translation is TH-16, P1).
 - There is still no viewer invitation flow, so viewers exist only as seeded memberships (needed for TH-12).
 

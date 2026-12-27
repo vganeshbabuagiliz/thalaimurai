@@ -1,6 +1,7 @@
 from uuid import uuid4
 from sqlalchemy import select,func
 from app.models import Claim,ClaimSource,Exhibit,Story
+from app.sarvam import ProviderError
 from test_interviews import flow,consent,typed,submit  # noqa: F401
 from test_access import setup,signin  # noqa: F401
 
@@ -97,3 +98,42 @@ def test_quest_invites_next_relative_and_answer_refreshes_draft(flow):
  assert app.state.process_jobs_once()
  fresh=owner.get("/api/v1/exhibits/draft/story").json()["story"]
  assert fresh["id"]!=story["id"] and not fresh["stale"]
+
+def test_real_quote_that_does_not_support_claim_is_dropped(flow):
+ app,owner,c,h,ch,*_=flow
+ app.state.sarvam_provider.rejects=("a memory",)
+ story,_=draft(app,owner,c,h,ch)
+ assert [x["status"] for x in story["claims"]]==["unknown"]
+ assert [b["text"] for b in story["blocks"]]==["Not known yet: lamp, owner."]
+
+def test_curator_edit_cannot_add_unsupported_statement(flow):
+ app,owner,c,h,ch,*_=flow
+ story,_=draft(app,owner,c,h,ch)
+ app.state.sarvam_provider.rejects=("1850",)
+ path=f"/api/v1/stories/{story['id']}"
+ first,unknown=story["blocks"]
+ keep={"id":unknown["id"],"text":unknown["text"]}
+ bad=owner.patch(path,json={"revision":1,"blocks":[{"id":first["id"],"text":"Made in 1850."},keep]},headers=h)
+ assert bad.status_code==422
+ assert owner.patch(path,json={"revision":1,"blocks":[{"id":unknown["id"],"text":"The owner was a king."}]},headers=h).status_code==422
+ def down(_):raise ProviderError("provider_network")
+ app.state.sarvam_provider.verify=down
+ assert owner.patch(path,json={"revision":1,"blocks":[{"id":first["id"],"text":"Reworded."},keep]},headers=h).status_code==503
+ assert owner.get("/api/v1/exhibits/draft/story").json()["story"]["blocks"]==story["blocks"]
+
+def test_worded_disagreement_and_repeated_claim_ids(flow):
+ app,owner,c,h,ch,invite,qs,_=flow
+ consent(c,ch);c.post("/api/v1/interview/contribution",data={"text":"My aunt bought it."},headers=ch);submit(c,ch)
+ second=owner.post(f"/api/v1/questions/{qs[0]['id']}/invitations",json={},headers=h).json()
+ c.post("/api/v1/invitations/exchange",json={"token":second["url"].split("#token=")[1]},headers=ch)
+ consent(c,ch);c.post("/api/v1/interview/contribution",data={"text":"My uncle bought it."},headers=ch);submit(c,ch)
+ def buyers(sources):
+  claim=lambda i,ref,who,predicate:{"id":i,"subject":"lamp","predicate":predicate,"value":who,"status":"reported","conflict":"","sources":[{"ref":ref,"excerpt":f"My {who} bought it."}]}
+  return {"claims":[claim("a","S1","aunt","buyer"),claim("a","S1","aunt","buyer"),claim("b","S2","uncle","bought by")],"blocks":[{"text":"An aunt bought it.","claim_ids":["a"]}],
+  "quest":{"question_en":"","question_ta":"","rationale":"","person":""}}
+ app.state.sarvam_provider.story_output=buyers;app.state.sarvam_provider.conflicts=[["c:a","c:b"]]
+ owner.post("/api/v1/exhibits/draft/story/generate",headers={**h,"Idempotency-Key":str(uuid4())});app.state.process_jobs_once()
+ story=owner.get("/api/v1/exhibits/draft/story").json()["story"]
+ assert [x["status"] for x in story["claims"]]==["conflicted","conflicted"]
+ [block]=story["blocks"]
+ assert block["locked"] and "aunt" in block["text"] and "uncle" in block["text"]
