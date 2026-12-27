@@ -75,3 +75,21 @@ it("shows both conflicting accounts as unresolved", async () => {
   expect(screen.getByRole("heading", { name: "1978" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "1982" })).toBeTruthy();
 });
+it("lets the curator choose who to ask the next question", async () => {
+  const quest = { en: "Who owned it?", ta: "யார்?", rationale: "Unknown", person: "" };
+  api.request.mockImplementation(async (path: string) =>
+    path.endsWith("/invitations")
+      ? { url: "http://localhost/contribute#token=synthetic" }
+      : { story: { ...story, quest } },
+  );
+  render(<StoryPanel exhibitId="e" csrf="t" curator />);
+  const create = (await screen.findByText(
+    "Create private invitation",
+  )) as HTMLButtonElement;
+  expect(create.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Who will you ask?"), {
+    target: { value: "Aunt" },
+  });
+  fireEvent.click(create);
+  expect(await screen.findByDisplayValue(/token=synthetic/)).toBeTruthy();
+});

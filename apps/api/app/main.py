@@ -339,5 +339,5 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
     app.state.get_storage = storage
     register_evidence_routes(app, db, actor, mutation, membership, storage)
     register_interview_routes(app, db, actor, mutation, membership, storage, session_secret, origin)
-    register_story_routes(app, db, actor, mutation, membership, storage)
+    register_story_routes(app, db, actor, mutation, membership, storage, session_secret, origin)
     return app

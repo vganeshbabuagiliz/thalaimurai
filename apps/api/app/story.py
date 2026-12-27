@@ -6,8 +6,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .interviews import CONSENT_VERSION, add_job, audio_response, job_json
-from .models import Asset, Claim, ClaimSource, Contribution, Exhibit, Invitation, Story, TranscriptVersion, User, new_id
+from .interviews import CONSENT_VERSION, InviteInput, add_job, audio_response, issue_invitation, job_json
+from .models import Asset, Claim, ClaimSource, Contribution, Exhibit, InterviewQuestion, Invitation, Story, TranscriptVersion, User, new_id
 
 CONTEXT_REF = "S0"
 
@@ -87,6 +87,13 @@ def save_story(session, item, sources, output, model):
         if cited and len(cited) == len(block.claim_ids) and all(claims[ref].status == "reported" for ref in block.claim_ids):
             narrative.append({"id": new_id(), "text": block.text.strip(), "claim_ids": cited, "locked": False})
     story.blocks = narrative + blocks
+    quest = output.quest
+    english, tamil = quest.question_en.strip(), quest.question_ta.strip()
+    if len(english) >= 5 and len(tamil) >= 5:
+        person = quest.person.strip()
+        # A suggested person must be named in the evidence; otherwise the curator chooses.
+        named = person and any(person.casefold() in source["text"].casefold() for source in sources)
+        story.quest = {"en": english, "ta": tamil, "rationale": quest.rationale.strip(), "person": person if named else ""}
     session.add(story)
     session.flush()
     session.add_all(claims.values())
@@ -126,7 +133,7 @@ class Approval(BaseModel):
     revision: int
 
 
-def register_story_routes(app, db, actor, mutation, membership, storage):
+def register_story_routes(app, db, actor, mutation, membership, storage, secret, origin):
     def access(session, exhibit_id, user, curator=False):
         item = session.get(Exhibit, exhibit_id)
         if not item:
@@ -219,6 +226,22 @@ def register_story_routes(app, db, actor, mutation, membership, storage):
         item.status = "published"
         session.commit()
         return story_json(session, item, story, True)
+
+    @app.post("/api/v1/stories/{story_id}/quest/invitations", status_code=201, dependencies=[Depends(mutation)])
+    def quest_invitation(story_id: str, data: InviteInput, user: User = Depends(actor), session: Session = Depends(db)):
+        story = session.get(Story, story_id)
+        if not story:
+            raise HTTPException(404, "This story is unavailable.")
+        item, _ = access(session, story.exhibit_id, user, curator=True)
+        if not story.quest or story.status == "withdrawn" or story.evidence_revision != item.evidence_revision:
+            raise HTTPException(409, "New evidence is available. Create an updated draft for a current question.")
+        question = session.scalar(select(InterviewQuestion).where(InterviewQuestion.generation_key == story.id, InterviewQuestion.active.is_(True)))
+        if not question:
+            question = InterviewQuestion(id=new_id(), museum_id=item.museum_id, exhibit_id=item.id, text_en=story.quest["en"],
+                                         text_ta=story.quest["ta"], model=story.model, generation_key=story.id)
+            session.add(question)
+            session.flush()
+        return issue_invitation(session, question, data.recipient_label, secret, origin)
 
     @app.get("/api/v1/stories/{story_id}/sources/{contribution_id}/audio")
     def source_audio(request: Request, story_id: str, contribution_id: str, user: User = Depends(actor), session: Session = Depends(db)):

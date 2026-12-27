@@ -83,6 +83,13 @@ def audio_response(request,raw,mime):
    headers["Content-Range"]=f"bytes {lo}-{hi}/{len(raw)}";raw=raw[lo:hi+1];status=206
   return Response(raw,status_code=status,media_type=mime,headers=headers)
 
+def invite_json(inv):return {"id":inv.id,"question_id":inv.question_id,"recipient_label":inv.recipient_label,"expires_at":inv.expires_at.isoformat(),"status":"revoked" if inv.revoked_at else "submitted" if inv.finalized_at else "active" if invitation_active(inv) else "expired"}
+
+def issue_invitation(session,q,label,secret,origin):
+  token=secrets.token_urlsafe(32)
+  inv=Invitation(id=new_id(),museum_id=q.museum_id,exhibit_id=q.exhibit_id,question_id=q.id,token_hash=token_hash(secret,token),recipient_label=label.strip(),question_en=q.text_en,question_ta=q.text_ta,expires_at=now()+timedelta(days=7))
+  session.add(inv);session.commit();return {**invite_json(inv),"url":origin+"/contribute#token="+token}
+
 def register_interview_routes(app,db,actor,mutation,membership,storage,secret,origin):
  def curator_exhibit(session,exhibit_id,user):
   item=session.get(Exhibit,exhibit_id)
@@ -102,7 +109,6 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
   if inv.finalized_at or (c and c.state=="submitted"):raise HTTPException(409,"This contribution has already been submitted.")
   return inv,c
  def transcript_rows(session,c):return session.scalars(select(TranscriptVersion).where(TranscriptVersion.contribution_id==c.id).order_by(TranscriptVersion.created_at,TranscriptVersion.id)).all()
- def invite_json(inv):return {"id":inv.id,"question_id":inv.question_id,"recipient_label":inv.recipient_label,"expires_at":inv.expires_at.isoformat(),"status":"revoked" if inv.revoked_at else "submitted" if inv.finalized_at else "active" if invitation_active(inv) else "expired"}
  def scope_receipt(request:Request,session:Session=Depends(db)):
   receipt=session.get(RemovalReceipt,request.session.get("removal_id",""))
   if not receipt:raise HTTPException(404,"This removal link is unavailable.")
@@ -145,9 +151,7 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
   q=session.get(InterviewQuestion,question_id)
   if not q or not q.active:raise HTTPException(404,"This question is unavailable.")
   curator_exhibit(session,q.exhibit_id,user)
-  token=secrets.token_urlsafe(32)
-  inv=Invitation(id=new_id(),museum_id=q.museum_id,exhibit_id=q.exhibit_id,question_id=q.id,token_hash=token_hash(secret,token),recipient_label=data.recipient_label.strip(),question_en=q.text_en,question_ta=q.text_ta,expires_at=now()+timedelta(days=7))
-  session.add(inv);session.commit();return {**invite_json(inv),"url":origin+"/contribute#token="+token}
+  return issue_invitation(session,q,data.recipient_label,secret,origin)
 
  @app.get("/api/v1/exhibits/{exhibit_id}/invitations")
  def invitations(exhibit_id:str,user:User=Depends(actor),session:Session=Depends(db)):

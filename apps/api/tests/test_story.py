@@ -12,7 +12,8 @@ def proposal(sources):
    {"id":"a","subject":"lamp","predicate":"remembered as","value":"a memory","status":"reported","conflict":"","sources":[{"ref":ref,"excerpt":QUOTE}]},
    {"id":"b","subject":"lamp","predicate":"made in","value":"1901","status":"reported","conflict":"","sources":[{"ref":ref,"excerpt":"made in 1901"}]},
    {"id":"c","subject":"lamp","predicate":"owner","value":"not known","status":"unknown","conflict":"","sources":[]}],
-  "blocks":[{"text":"A relative shared a memory.","claim_ids":["a"]},{"text":"It was made in 1901.","claim_ids":["b"]},{"text":"Its owner is not known.","claim_ids":["c"]}]}
+  "blocks":[{"text":"A relative shared a memory.","claim_ids":["a"]},{"text":"It was made in 1901.","claim_ids":["b"]},{"text":"Its owner is not known.","claim_ids":["c"]}],
+  "quest":{"question_en":"Who owned the lamp?","question_ta":"விளக்கு யாருடையது?","rationale":"The owner is not known.","person":"Invented Person"}}
 
 def draft(app,owner,c,h,ch):
  app.state.sarvam_provider.story_output=proposal
@@ -73,7 +74,7 @@ def test_two_accounts_stay_separate_and_unresolved(flow):
  consent(c,ch);c.post("/api/v1/interview/contribution",data={"text":"Bought in 1982."},headers=ch);submit(c,ch)
  def two(sources):
   claim=lambda i,ref,year:{"id":i,"subject":"lamp","predicate":"bought in","value":year,"status":"reported","conflict":"year" if ref=="S1" else "","sources":[{"ref":ref,"excerpt":f"Bought in {year}."}]}
-  return {"claims":[claim("a","S1","1978"),claim("b","S2","1982")],"blocks":[{"text":"It was bought in 1978.","claim_ids":["a"]}]}
+  return {"claims":[claim("a","S1","1978"),claim("b","S2","1982")],"blocks":[{"text":"It was bought in 1978.","claim_ids":["a"]}],"quest":{"question_en":"Who owned the lamp?","question_ta":"விளக்கு யாருடையது?","rationale":"The owner is not known.","person":"Invented Person"}}
  app.state.sarvam_provider.story_output=two
  owner.post("/api/v1/exhibits/draft/story/generate",headers={**h,"Idempotency-Key":str(uuid4())});app.state.process_jobs_once()
  story=owner.get("/api/v1/exhibits/draft/story").json()["story"]
@@ -81,3 +82,18 @@ def test_two_accounts_stay_separate_and_unresolved(flow):
  [block]=story["blocks"]
  assert block["locked"] and "1978" in block["text"] and "1982" in block["text"] and "Uncle" in block["text"]
  assert owner.patch(f"/api/v1/stories/{story['id']}",json={"revision":1,"blocks":[]},headers=h).status_code==422
+
+def test_quest_invites_next_relative_and_answer_refreshes_draft(flow):
+ app,owner,c,h,ch,*_=flow
+ story,_=draft(app,owner,c,h,ch)
+ assert story["quest"]["rationale"]=="The owner is not known." and story["quest"]["person"]==""
+ invite=owner.post(f"/api/v1/stories/{story['id']}/quest/invitations",json={"recipient_label":"Aunt"},headers=h)
+ assert invite.status_code==201
+ c.post("/api/v1/invitations/exchange",json={"token":invite.json()["url"].split("#token=")[1]},headers=ch)
+ assert c.get("/api/v1/interview").json()["question"]["en"]=="Who owned the lamp?"
+ consent(c,ch);typed(c,ch);submit(c,ch)
+ assert owner.get("/api/v1/exhibits/draft/story").json()["story"]["stale"]
+ assert owner.post(f"/api/v1/stories/{story['id']}/quest/invitations",json={},headers=h).status_code==409
+ assert app.state.process_jobs_once()
+ fresh=owner.get("/api/v1/exhibits/draft/story").json()["story"]
+ assert fresh["id"]!=story["id"] and not fresh["stale"]

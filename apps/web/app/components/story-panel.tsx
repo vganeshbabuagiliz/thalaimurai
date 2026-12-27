@@ -25,6 +25,7 @@ type Story = {
   stale: boolean;
   blocks: Block[];
   claims: Claim[];
+  quest: { en: string; ta: string; rationale: string; person: string } | null;
 };
 type Job = { id: string; status: string; error_code?: string };
 
@@ -60,9 +61,13 @@ export default function StoryPanel({
     [text, setText] = useState<Record<string, string>>({}),
     [job, setJob] = useState<Job | null>(null),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [relative, setRelative] = useState(""),
+    [link, setLink] = useState("");
   function show(next: Story | null) {
     setStory(next);
+    setRelative(next?.quest?.person || "");
+    setLink("");
     setText(Object.fromEntries((next?.blocks || []).map((b) => [b.id, b.text])));
   }
   async function load() {
@@ -289,6 +294,44 @@ export default function StoryPanel({
             </div>
           )}
         </>
+      )}
+      {curator && story?.quest && !story.stale && (
+        <section className="share-card" aria-label="Next memory quest">
+          <h3>Next memory quest</h3>
+          <p>{story.quest.en}</p>
+          <p lang="ta">{story.quest.ta}</p>
+          <p className="muted">Why: {story.quest.rationale}</p>
+          <label>
+            {story.quest.person
+              ? "Who to ask (named in a family answer)"
+              : "Who will you ask?"}
+            <input
+              value={relative}
+              maxLength={120}
+              onChange={(e) => setRelative(e.target.value)}
+            />
+          </label>
+          <button
+            disabled={busy || !relative.trim()}
+            onClick={() =>
+              void act(async () => {
+                const result = await request<{ url: string }>(
+                  `/stories/${story.id}/quest/invitations`,
+                  { csrf, body: { recipient_label: relative } },
+                );
+                setLink(result.url);
+              })
+            }
+          >
+            Create private invitation
+          </button>
+          {link && (
+            <label>
+              Copy this link now and send it privately
+              <input readOnly value={link} onFocus={(e) => e.target.select()} />
+            </label>
+          )}
+        </section>
       )}
     </section>
   );
