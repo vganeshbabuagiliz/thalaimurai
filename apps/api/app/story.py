@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .interviews import CONSENT_VERSION, InviteInput, add_job, audio_response, issue_invitation, job_json
+from .sarvam import ProviderError
 from .models import Asset, Claim, ClaimSource, Contribution, Exhibit, InterviewQuestion, Invitation, Story, TranscriptVersion, User, new_id
 
 CONTEXT_REF = "S0"
@@ -30,19 +31,43 @@ def gather_sources(session, item):
     return sources
 
 
-def save_story(session, item, sources, output, model):
+def quotes(by_ref, proposed):
+    """The claim's citations that appear word for word in the source they name."""
+    return [(by_ref[c.ref], c.excerpt.strip()) for c in proposed.sources
+            if c.ref in by_ref and c.excerpt.strip() and c.excerpt.strip() in by_ref[c.ref]["text"]]
+
+
+def check_items(sources, output):
+    """What the evidence check must judge: a quote existing does not mean it says what the claim says."""
+    by_ref = {source["ref"]: source for source in sources}
+    items, evidence = [], {}
+    for claim in output.claims:
+        found = [excerpt for _, excerpt in quotes(by_ref, claim)]
+        if found and claim.id not in evidence:
+            evidence[claim.id] = found
+            items.append({"id": f"c:{claim.id}", "statement": f"{claim.subject} | {claim.predicate} | {claim.value}", "quotes": found})
+    for number, block in enumerate(output.blocks):
+        cited = [excerpt for ref in block.claim_ids for excerpt in evidence.get(ref, [])]
+        if cited:
+            items.append({"id": f"b:{number}", "statement": block.text, "quotes": cited})
+    return items
+
+
+def save_story(session, item, sources, output, verdict, model):
     """Persist a draft, dropping every claim whose quote is not verbatim in the source it names."""
     by_ref = {source["ref"]: source for source in sources}
     story = Story(id=new_id(), museum_id=item.museum_id, exhibit_id=item.id, evidence_revision=item.evidence_revision,
                   blocks=[], source_ids=[s["contribution_id"] for s in sources if s["contribution_id"]], model=model)
     scope = {"museum_id": item.museum_id, "exhibit_id": item.id}
     claims, links, reported = {}, [], []
+    supported = set(verdict.supported)
     for proposed in output.claims:
-        found = [(by_ref[c.ref], c.excerpt.strip()) for c in proposed.sources
-                 if c.ref in by_ref and c.excerpt.strip() and c.excerpt.strip() in by_ref[c.ref]["text"]]
+        if proposed.id in claims:
+            continue
+        found = quotes(by_ref, proposed)
         # A verified quote decides the status; the model's own label is only trusted for a gap with no quotes.
         unknown = proposed.status == "unknown" and not proposed.sources
-        if not unknown and not found:
+        if not unknown and not (found and f"c:{proposed.id}" in supported):
             continue
         claim = Claim(id=new_id(), story_id=story.id, subject=proposed.subject, predicate=proposed.predicate,
                       value=proposed.value, status="unknown" if unknown else "reported", **scope)
@@ -67,6 +92,14 @@ def save_story(session, item, sources, output, model):
         group = by_label[label] if label else flagged.get(question(claim))
         if group:
             groups.setdefault(group, []).append((claim, found))
+    # The check's own disagreements (different buyers, places) are added to the groups found above.
+    for number, ids in enumerate(verdict.conflicts):
+        members = [(claims[i[2:]], quotes_found) for i in ids if i[2:] in claims for c, quotes_found, _ in reported if c is claims[i[2:]]]
+        old = [key for key, group in groups.items() if any(claim is m for claim, _ in group for m, _ in members)]
+        merged = [pair for key in old for pair in groups.pop(key)]
+        merged += [pair for pair in members if not any(pair[0] is claim for claim, _ in merged)]
+        if merged:
+            groups[("check", number)] = merged
     blocks = []
     # Disagreements are worded here, not by the model, so no account can be dropped or preferred.
     for number, members in enumerate(groups.values(), 1):
@@ -81,10 +114,10 @@ def save_story(session, item, sources, output, model):
         if claim.status == "unknown":
             blocks.append({"id": new_id(), "text": f"Not known yet: {claim.subject}, {claim.predicate}.", "claim_ids": [claim.id], "locked": False})
     narrative = []
-    for block in output.blocks:
+    for number, block in enumerate(output.blocks):
         cited = [claims[ref].id for ref in block.claim_ids if ref in claims]
         # A block with any unsupported citation may assert the dropped claim, so it is removed whole.
-        if cited and len(cited) == len(block.claim_ids) and all(claims[ref].status == "reported" for ref in block.claim_ids):
+        if f"b:{number}" in supported and cited and len(cited) == len(block.claim_ids) and all(claims[ref].status == "reported" for ref in block.claim_ids):
             narrative.append({"id": new_id(), "text": block.text.strip(), "claim_ids": cited, "locked": False})
     story.blocks = narrative + blocks
     quest = output.quest
@@ -134,6 +167,26 @@ class Approval(BaseModel):
 
 
 def register_story_routes(app, db, actor, mutation, membership, storage, secret, origin):
+    def check_edits(session, story, edits):
+        """A reworded sentence must still be covered by its own quotes."""
+        items = []
+        for block in story.blocks:
+            text = edits.get(block["id"])
+            if text is None or text == block["text"] or block["locked"]:
+                continue
+            found = list(session.scalars(select(ClaimSource.excerpt).where(ClaimSource.claim_id.in_(block["claim_ids"]))))
+            if not found:
+                raise HTTPException(422, "This sentence has no family source. You can remove it, not reword it.")
+            items.append({"id": f"b:{block['id']}", "statement": text, "quotes": found})
+        if not items:
+            return
+        try:
+            verdict = app.state.sarvam_provider.verify(items)
+        except ProviderError:
+            raise HTTPException(503, "Your edit could not be checked against its sources. Nothing was changed. Try again.")
+        if not {i["id"] for i in items} <= set(verdict.supported):
+            raise HTTPException(422, "This edit says more than its sources do. Keep to what they state, or invite a relative to add it.")
+
     def access(session, exhibit_id, user, curator=False):
         item = session.get(Exhibit, exhibit_id)
         if not item:
@@ -203,8 +256,13 @@ def register_story_routes(app, db, actor, mutation, membership, storage, secret,
 
     @app.patch("/api/v1/stories/{story_id}", dependencies=[Depends(mutation)])
     def edit_story(story_id: str, data: StoryEdit, user: User = Depends(actor), session: Session = Depends(db)):
-        item, story = locked_draft(session, story_id, user, data.revision)
         edits = {b.id: b.text.strip() for b in data.blocks}
+        # Checked before any row is locked; the revision check below rejects a draft that changed meanwhile.
+        found = session.get(Story, story_id)
+        if found:
+            access(session, found.exhibit_id, user, curator=True)
+            check_edits(session, found, edits)
+        item, story = locked_draft(session, story_id, user, data.revision)
         current = {b["id"]: b for b in story.blocks}
         if not set(edits) <= set(current) or not all(edits.values()):
             raise HTTPException(422, "Edit or remove existing sentences. New statements need a family source.")

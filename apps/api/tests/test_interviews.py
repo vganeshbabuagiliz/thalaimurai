@@ -8,7 +8,7 @@ from sqlalchemy import select,func
 from app.models import Contribution,Exhibit,Invitation,InterviewQuestion,ProcessingJob,TranscriptVersion,Asset
 from app.interviews import CONSENT_VERSION,now
 from app.audio import normalize_audio
-from app.sarvam import ProviderError,SarvamProvider,StoryOut
+from app.sarvam import ProviderError,SarvamProvider,StoryOut,Verdict
 from test_access import setup,signin,ORIGIN
 from test_capture import MemoryStore
 
@@ -23,6 +23,9 @@ class Provider:
  def questions(self,*_):return [{"en":f"What do you remember about this object, question {i}?","ta":f"இந்தப் பொருளைப் பற்றி உங்களுக்கு என்ன நினைவிருக்கிறது {i}?"} for i in range(3)]
  def speak(self,*_):return wav()
  story_output=None
+ rejects=();conflicts=()
+ def verify(self,items):
+  return Verdict(supported=[i["id"] for i in items if not any(word in i["statement"] for word in self.rejects)],conflicts=list(self.conflicts))
  def story(self,title,sources):
   self.sources=sources
   return StoryOut.model_validate(self.story_output(sources))
@@ -254,3 +257,11 @@ def test_typed_answer_after_failed_transcription(flow):
  assert c.post("/api/v1/interview/transcribe/retry",headers=ch).status_code==409
  assert c.get("/api/v1/interview/audio/original").content==wav()
  assert submit(c,ch).status_code==200
+
+def test_missing_final_brace_is_repaired_but_truncation_is_not(monkeypatch):
+ provider=SarvamProvider()
+ def reply(content):monkeypatch.setattr(provider,"call",lambda *a,**k:{"choices":[{"message":{"content":content}}]})
+ reply('{"claims":[],"blocks":[],"quest":{"question_en":"","question_ta":"","rationale":"","person":""}  \n  \n')
+ assert provider.story("Synthetic",[]).claims==[]
+ reply('{"claims":[],"blocks":[')
+ with pytest.raises(ProviderError):provider.story("Synthetic",[])

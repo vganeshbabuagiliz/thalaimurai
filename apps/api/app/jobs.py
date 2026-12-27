@@ -8,7 +8,7 @@ from .models import Exhibit, Asset, Contribution, InterviewQuestion, Invitation,
 from .interviews import withdraw, invitation_active,now
 from .sarvam import ProviderError,QuestionSet
 from .media import MediaUnavailable
-from .story import gather_sources,save_story
+from .story import check_items,gather_sources,save_story
 
 logger=logging.getLogger(__name__)
 
@@ -63,6 +63,7 @@ def process_one(app):
     title,evidence_revision,sources=item.title,item.evidence_revision,gather_sources(db,item)
    if not any(s["contribution_id"] for s in sources):raise ProviderError("source_unavailable")
    output=provider.story(title,[{"ref":s["ref"],"text":s["text"]} for s in sources])
+   verdict=provider.verify(check_items(sources,output))
   elif kind=="deletion":
    for key in payload.get("keys",[]):app.state.get_storage().delete(key)
    output=True
@@ -114,7 +115,7 @@ def process_one(app):
    elif kind=="story":
     # Evidence that changed during the call makes this draft obsolete; the change queued its own job.
     if item.evidence_revision!=evidence_revision:j.status="cancelled";db.commit();return True
-    save_story(db,item,sources,output,provider.question_model)
+    save_story(db,item,sources,output,verdict,provider.question_model)
    elif kind=="tts":
     if not c.prompt_asset_id:
      asset_id=new_id();key=f"{c.museum_id}/{c.exhibit_id}/{asset_id}/question.wav";app.state.get_storage().put(key,output,"audio/wav")
