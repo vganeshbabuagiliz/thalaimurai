@@ -2,7 +2,7 @@
 from io import BytesIO
 import warnings
 
-from azure.core.exceptions import AzureError
+from azure.core.exceptions import AzureError, ResourceNotFoundError
 from azure.storage.blob import BlobServiceClient, ContentSettings
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -43,6 +43,8 @@ class AzureImageStore:
     def delete(self, key):
         try:
             self.container.delete_blob(key)
+        except ResourceNotFoundError:
+            return
         except AzureError as exc:
             raise MediaUnavailable("Image cleanup needs a retry.") from exc
 
@@ -86,10 +88,11 @@ class CaptureBodyLimit:
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
         evidence = path.endswith("/evidence")
-        if scope["type"] != "http" or scope.get("method") != "POST" or not (path.endswith("/capture") or evidence):
+        audio = path == "/api/v1/interview/contribution"
+        if scope["type"] != "http" or scope.get("method") != "POST" or not (path.endswith("/capture") or evidence or audio):
             return await self.app(scope, receive, send)
         from starlette.responses import JSONResponse
-        limit = (MAX_PDF_BYTES if evidence else MAX_IMAGE_BYTES) + 64 * 1024
+        limit = (25 * 1024 * 1024 if audio else MAX_PDF_BYTES if evidence else MAX_IMAGE_BYTES) + 64 * 1024
         headers = dict(scope.get("headers", []))
         length = headers.get(b"content-length", b"0")
         try:
@@ -110,7 +113,7 @@ class CaptureBodyLimit:
                 if not message.get("more_body", False):
                     break
         if too_large:
-            response = JSONResponse({"code": "file_too_large" if evidence else "image_too_large", "message": "Choose an image up to 10 MB or a PDF up to 15 MB." if evidence else "Choose an image up to 10 MB.", "retryable": False}, status_code=413, headers={"Cache-Control": "no-store"})
+            response = JSONResponse({"code": "file_too_large" if evidence else "image_too_large", "message": "Keep your recording under 25 MB." if audio else "Choose an image up to 10 MB or a PDF up to 15 MB." if evidence else "Choose an image up to 10 MB.", "retryable": False}, status_code=413, headers={"Cache-Control": "no-store"})
             return await response(scope, receive, send)
         sent = False
         async def replay():

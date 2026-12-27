@@ -1,5 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#805538",
+};
 export const metadata: Metadata = {
   title: "Thalaimurai · Every object has a story",
   description: "A private museum of your family's objects and memories.",

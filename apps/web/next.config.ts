@@ -3,7 +3,7 @@ const developmentScript =
   process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 const config: NextConfig = {
   poweredByHeader: false,
-  experimental: { proxyClientMaxBodySize: "16mb" },
+  experimental: { proxyClientMaxBodySize: "26mb" },
   async rewrites() {
     return [
       {

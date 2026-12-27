@@ -12,3 +12,5 @@ azure-storage-blob==12.28.0
 Pillow==12.1.0
 python-multipart==0.0.22
 pypdf==7.4.2
+av==19.1.0
+sarvamai==0.1.52

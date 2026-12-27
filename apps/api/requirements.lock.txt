@@ -2,6 +2,7 @@ alembic==1.14.0
 annotated-types==0.8.0
 anyio==4.16.0
 Authlib==1.6.6
+av==19.1.0
 azure-core==1.41.0
 azure-storage-blob==12.28.0
 certifi==2026.11.20
@@ -35,6 +36,7 @@ pytest==9.0.2
 python-dotenv==1.0.1
 python-multipart==0.0.22
 requests==2.34.2
+sarvamai==0.1.52
 SQLAlchemy==2.0.36
 starlette==0.41.3
 typing-inspection==0.4.5
@@ -42,3 +44,4 @@ typing_extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.1
 uvicorn==0.34.0
+websockets==17.4

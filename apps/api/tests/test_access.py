@@ -14,7 +14,7 @@ ORIGIN = "http://localhost:3000"
 
 @pytest.fixture
 def setup(tmp_path):
-    app = create_app("sqlite:///" + str(tmp_path / "test.db"), SECRET, ORIGIN)
+    app = create_app("sqlite:///" + str(tmp_path / "test.db"), SECRET, ORIGIN, run_worker=False)
     Base.metadata.create_all(app.state.engine)
     with app.state.sessions() as db:
         db.add_all([User(id="owner", issuer="test", subject="one", display_name="One"), User(id="outsider", issuer="test", subject="two", display_name="Two"), User(id="viewer", issuer="test", subject="three", display_name="Three")])

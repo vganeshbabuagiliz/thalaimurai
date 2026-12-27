@@ -1,5 +1,5 @@
 # Thalaimurai — Project status
-As of 25 Dec 2026 (IST) | Phase: P0 implementation — TH-03 supporting evidence verified locally
+As of 27 Dec 2026 (IST) | Phase: P0 implementation — PWA correction and TH-04–07 verified locally
 Owner: Ganesh Babu V
 
 ## Completed (owner confirmed)
@@ -20,7 +20,30 @@ Owner: Ganesh Babu V
 - UI_UX_DESIGN.md v1.0 and Thalaimurai_Wireframes.pdf: 24 screen specifications, all 14 P0 user stories mapped, 12 PDF pages; full baseline owner-approved. Static planning only.
 - Static token-pair contrast checks passed; real application accessibility and runtime testing remain pending.
 
-## Latest milestone — TH-03 supporting evidence, 25 December 2026 IST
+## Latest milestone — PWA correction and TH-04–07, 27 December 2026 IST
+
+Owner requested PWA corrections first, then TH-04–07. Implemented in that order. The original plan targeted these stories for 26 December; this milestone records actual verification on 27 December. No commit dates are altered. This is local development acceptance, not production or native-phone acceptance.
+
+- **TH-13 PWA correction:** approved Sepia & Sandstone tokens, self-hosted English/Tamil fonts, Lucide icons, proper welcome, gallery, object, capture and Account layouts; desktop sidebar and mobile Museum/Account navigation; URL-backed object/screen state survives refresh and back navigation. Private content remains online-only with no service-worker cache.
+- **TH-04:** real Sarvam 105B generates validated 3–5 paired Tamil/English editable questions from confirmed object context. Question revisions prevent stale edits. Durable jobs, safe error codes and retry; older generation results do not replace newer sets.
+- **TH-05:** seven-day question/exhibit-scoped random invitations, hash-only token storage, fragment exchange and manual copy, revoke and expiry checks on each contributor request. Question wording is snapshotted. Accountless interviews are browser-bound after consent; another browser holding the invite cannot read the recording or obtain its private removal receipt.
+- **TH-06:** language selection, explicit versioned consent, real Bulbul prompt audio with readable equivalent, large microphone/stop controls, timer, five-minute/25 MiB limit, preview/discard/replace before upload, microphone cancellation, permission-denial retry/text alternative and retained preview on upload failure.
+- **TH-07:** private unchanged original plus normalized WAV, real Saaras short/batch transcription, persisted provider batch ID, recoverable leases and stale-worker fencing. Source survives provider failure. Machine-original and corrected versions remain distinct, latest-version confirmation required, idempotent final submit, curator-only submitted source review and playback.
+- **TH-14 foundation only:** separate contributor-only removal receipt, immediate withdrawal, transcript removal and durable Blob cleanup. Full story/graph invalidation and curator removal remain pending; no claim of provider/backup erasure.
+
+Verification evidence:
+
+- API: **48 passed** (one upstream deprecation warning). Client: **15 passed**, including saved-preview upload failure and late microphone permission cancellation. TypeScript and production build passed.
+- Real provider smoke: 3 bilingual questions; Tamil and English Bulbul audio and Saaras transcripts; 37.52-second batch completed. Ignored `.local/sarvam-verification.json`.
+- Real isolated PostgreSQL/private Azurite + real Sarvam integration passed both languages from questions through prompt audio, recording storage, transcription, correction, submission, scoped receipt and cleanup. Original bytes verified. Ignored `.local/interview-verification.json`. Fixtures cleaned up; no human voice or family data used.
+- Earlier capture/supporting image/PDF integration rechecked and passed; ignored `.local/integration-verification.json`.
+- Browser verified question generation, invitation, Tamil/English consent, real prompt audio availability, text answer, correction, confirmation, receipt and final curator display. Narrow interview overflow found and corrected; 320px and 390px contributor/receipt reflow checked. Earlier PWA welcome/gallery/account/detail/back/refresh checked. Desktop sidebar checked.
+
+Open release gates: real HTTPS phone microphone recording and native installation; fluent Tamil UI/question review; real managed OIDC and Azure deployment; AGE/pgvector provisioning. Synthetic API audio and simulated permission tests do not establish native-device microphone behavior. No social publication or points submission performed.
+
+Next dependency: TH-08 source-backed draft and approval, followed by conflict comparison and approved native AGE graph work (TH-09/11), then quest/QR/full deletion propagation. No P1 started.
+
+## Earlier milestone — TH-03 supporting evidence, 25 December 2026 IST
 
 Status: implemented and acceptance criteria verified in the local development environment. Production cloud/native-device gates remain open for the project; this is not a production release claim.
 
@@ -40,7 +63,7 @@ Status: implemented and acceptance criteria verified in the local development en
 
 ### Next selected dependency
 
-TH-04 real Sarvam question generation is next. Do not start optional OCR or other P1 work. Local synthetic examples and dev authentication remain clearly labeled. No social publication, points submission or cloud deployment performed.
+At this earlier milestone, TH-04 real Sarvam question generation was next; it is now covered above. Do not start optional OCR or other P1 work. Local synthetic examples and dev authentication remain clearly labeled. No social publication, points submission or cloud deployment performed.
 
 ## Earlier foundation milestone — TH-01 / TH-02 / TH-13, 25 December 2026 IST
 

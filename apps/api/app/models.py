@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from uuid import uuid4
-from sqlalchemy import Index, DateTime, ForeignKey, ForeignKeyConstraint, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, JSON, Index, DateTime, ForeignKey, ForeignKeyConstraint, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -51,6 +51,7 @@ class Exhibit(Base):
     title: Mapped[str] = mapped_column(String(160))
     context: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(20), default="draft")
+    evidence_revision: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
@@ -89,3 +90,96 @@ class EvidenceRequest(Base):
     exhibit_id: Mapped[str] = mapped_column(String(36))
     asset_id: Mapped[str] = mapped_column(String(36))
     fingerprint: Mapped[str] = mapped_column(String(64))
+
+
+class InterviewQuestion(Base):
+    __tablename__ = "interview_questions"
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id"], ["exhibits.museum_id", "exhibits.id"]), UniqueConstraint("museum_id", "exhibit_id", "id"))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    museum_id: Mapped[str] = mapped_column(String(36), index=True)
+    exhibit_id: Mapped[str] = mapped_column(String(36))
+    text_en: Mapped[str] = mapped_column(Text)
+    text_ta: Mapped[str] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    revision: Mapped[int] = mapped_column(default=1)
+    model: Mapped[str] = mapped_column(String(80))
+    generation_key: Mapped[str] = mapped_column(String(36))
+
+
+class Invitation(Base):
+    __tablename__ = "invitations"
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id", "question_id"], ["interview_questions.museum_id", "interview_questions.exhibit_id", "interview_questions.id"]), UniqueConstraint("museum_id", "exhibit_id", "id"))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    museum_id: Mapped[str] = mapped_column(String(36), index=True)
+    exhibit_id: Mapped[str] = mapped_column(String(36))
+    question_id: Mapped[str] = mapped_column(String(36))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    recipient_label: Mapped[str] = mapped_column(String(120), default="")
+    question_en: Mapped[str] = mapped_column(Text)
+    question_ta: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finalized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class Contribution(Base):
+    __tablename__ = "contributions"
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id", "invite_id"], ["invitations.museum_id", "invitations.exhibit_id", "invitations.id"]), ForeignKeyConstraint(["museum_id", "exhibit_id", "original_asset_id"], ["assets.museum_id", "assets.exhibit_id", "assets.id"]), ForeignKeyConstraint(["museum_id", "exhibit_id", "prompt_asset_id"], ["assets.museum_id", "assets.exhibit_id", "assets.id"]), UniqueConstraint("invite_id"), UniqueConstraint("museum_id", "exhibit_id", "id"))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    museum_id: Mapped[str] = mapped_column(String(36), index=True)
+    exhibit_id: Mapped[str] = mapped_column(String(36))
+    invite_id: Mapped[str] = mapped_column(String(36))
+    claim_hash: Mapped[str] = mapped_column(String(64))
+    language: Mapped[str] = mapped_column(String(10))
+    state: Mapped[str] = mapped_column(String(30), default="draft")
+    consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    consent_version: Mapped[str] = mapped_column(String(40))
+    original_asset_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    prompt_asset_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    normalized_blob_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TranscriptVersion(Base):
+    __tablename__ = "transcript_versions"
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id", "contribution_id"], ["contributions.museum_id", "contributions.exhibit_id", "contributions.id"]),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    museum_id: Mapped[str] = mapped_column(String(36))
+    exhibit_id: Mapped[str] = mapped_column(String(36))
+    contribution_id: Mapped[str] = mapped_column(String(36), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    text: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(String(80))
+    accepted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class ProcessingJob(Base):
+    __tablename__ = "processing_jobs"
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id"], ["exhibits.museum_id", "exhibits.id"]), ForeignKeyConstraint(["museum_id", "exhibit_id", "contribution_id"], ["contributions.museum_id", "contributions.exhibit_id", "contributions.id"]), UniqueConstraint("museum_id", "kind", "request_key"))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    museum_id: Mapped[str] = mapped_column(String(36), index=True)
+    exhibit_id: Mapped[str] = mapped_column(String(36))
+    contribution_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    request_key: Mapped[str] = mapped_column(String(160))
+    status: Mapped[str] = mapped_column(String(20), default="queued", index=True)
+    attempts: Mapped[int] = mapped_column(default=0)
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    provider_job_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class RemovalReceipt(Base):
+    __tablename__ = "removal_receipts"
+    __table_args__ = (ForeignKeyConstraint(["museum_id", "exhibit_id", "contribution_id"], ["contributions.museum_id", "contributions.exhibit_id", "contributions.id"]),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    museum_id: Mapped[str] = mapped_column(String(36))
+    exhibit_id: Mapped[str] = mapped_column(String(36))
+    contribution_id: Mapped[str] = mapped_column(String(36), unique=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)

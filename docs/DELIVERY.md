@@ -73,3 +73,18 @@ The local build keeps these sources in a private curator workspace, supports ret
 @SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 
 [Add the reviewed TH-03 commit link and a synthetic screenshot. Submit a real post URL through the organizer form only after owner-authorized publication. No points claimed.]
+
+
+## PWA and TH-04–07 progress — 27 December 2026, draft only
+
+Thalaimurai now connects an object to a family answer: editable Tamil/English questions, private invitations, consent, prompt audio, recording or typing, transcript correction and reviewed submission.
+
+The PWA screens now follow our approved Sepia & Sandstone design. Real integration checks passed with Sarvam 105B, Bulbul and Saaras in Tamil and English, including a longer recording through batch transcription. Original recordings stay separate from corrected transcripts, and failed transcription can retry from the saved source.
+
+These checks used synthetic recordings with local PostgreSQL and private Blob emulation. A real phone microphone walkthrough and the source-backed story flow are next.
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
+
+[Attach a synthetic screenshot without invitation/removal tokens, plus the verified commit/repository link. This is a prepared draft, not a published post. Record the actual public post URL and submit it once to organizers only after publication is authorized.]
+
+Delivery note: original TH-04–07 calendar target was 26 December; actual verification is 27 December. Use genuine current timestamps. Meaningful work on the current day cannot create a missed prior commit day. No backdated commits, posts, leaderboard updates or points claimed.

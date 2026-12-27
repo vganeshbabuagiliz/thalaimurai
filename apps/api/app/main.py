@@ -1,4 +1,6 @@
 import os
+import asyncio
+from contextlib import suppress
 import secrets
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
@@ -15,6 +17,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.middleware.sessions import SessionMiddleware
 
 from .evidence import register_evidence_routes
+from .interviews import register_interview_routes
+from .jobs import worker, process_one
+from .sarvam import SarvamProvider
 from .models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum, User, new_id
 from .media import AzureImageStore, CaptureBodyLimit, MAX_IMAGE_BYTES, MediaUnavailable, prepare_image
 
@@ -53,7 +58,7 @@ class ExhibitOutput(BaseModel):
     cover_asset_id: str | None = None
 
 
-def create_app(database_url=None, session_secret=None, public_origin=None, image_store=None):
+def create_app(database_url=None, session_secret=None, public_origin=None, image_store=None, provider=None, run_worker=True):
     database_url = database_url or os.environ.get("DATABASE_URL")
     session_secret = session_secret or os.environ.get("SESSION_SECRET", "")
     origin = (public_origin or os.environ.get("PUBLIC_ORIGIN", "http://localhost:3000")).rstrip("/")
@@ -70,13 +75,20 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
 
     @asynccontextmanager
     async def lifespan(app):
-        yield
-        engine.dispose()
+        task=asyncio.create_task(worker(app)) if run_worker else None
+        try:yield
+        finally:
+            if task:
+                task.cancel()
+                with suppress(asyncio.CancelledError):await task
+            engine.dispose()
 
     app = FastAPI(title="Thalaimurai", lifespan=lifespan)
     app.state.engine = engine
     app.state.sessions = sessions
     app.state.image_store = image_store
+    app.state.sarvam_provider = provider or SarvamProvider()
+    app.state.process_jobs_once = lambda: process_one(app)
     app.add_middleware(CaptureBodyLimit)
     app.add_middleware(SessionMiddleware, secret_key=session_secret, session_cookie="thalaimurai_session", https_only=parsed.scheme == "https", same_site="lax", max_age=3600)
     oauth = OAuth()
@@ -323,5 +335,7 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
             raise HTTPException(404, "This private resource is unavailable.")
         return Response(storage().get(asset.preview_blob_key), media_type="image/jpeg", headers={"Content-Disposition": 'inline; filename="object-preview.jpg"'})
 
+    app.state.get_storage = storage
     register_evidence_routes(app, db, actor, mutation, membership, storage)
+    register_interview_routes(app, db, actor, mutation, membership, storage, session_secret, origin)
     return app
