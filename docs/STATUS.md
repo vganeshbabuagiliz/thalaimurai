@@ -20,6 +20,24 @@ Owner: Ganesh Babu V
 - UI_UX_DESIGN.md v1.0 and Thalaimurai_Wireframes.pdf: 24 screen specifications, all 14 P0 user stories mapped, 12 PDF pages; full baseline owner-approved. Static planning only.
 - Static token-pair contrast checks passed; real application accessibility and runtime testing remain pending.
 
+## TH-08 to TH-11, 27 December
+
+| Story | State |
+|---|---|
+| TH-08 | Done locally. AI draft from reviewed answers and curator context; claims kept only with a verbatim quote; curator edit/remove and approval; source quotes and playback; removal withdraws affected stories. |
+| TH-09 | Done locally. Differing accounts shown side by side as unresolved; the server words the disagreement and it cannot be edited out. Detection depends on the model labelling it, plus a check for differing numbers. |
+| TH-10 | Done locally. One question with reason; suggested person only if named in a source; curator creates the invitation; a new submission queues a refreshed draft. |
+| TH-11 | **Partial.** Readable list of source-linked connections with evidence. **Native Apache AGE graph and drawn view not built**: AGE is not installed for local PostgreSQL 18, and ADR-02 forbids a silent relational substitute. Owner decision needed. |
+
+Verification: API 60 passed, web 24 passed, typecheck and build passed. `tools/verify_story.py` passed with real Sarvam 105B, local PostgreSQL and the Blob emulator (fictional typed answers). Curator story panel checked in a browser at 375px. Not checked: viewer account in a browser, a real phone, real Azure.
+
+Decisions needing owner review:
+- Consent is now `interview-2026-12-v3`: it adds story drafting by Sarvam and playback/quotes for invited members after approval. Only v3 answers are used in stories. English and Tamil wording need approval and fluent review.
+- Story text is English only (translation is TH-16, P1).
+- There is still no viewer invitation flow, so viewers exist only as seeded memberships (needed for TH-12).
+
+Restart any running API after pulling, and run `alembic upgrade head` (migration 0006).
+
 ## Contributor lockout fixes (TH-05/TH-07), 27 December
 
 - The contributor's browser identity now has its own 7-day cookie, so reopening the invitation works after the 1-hour session expires or a curator signs in on the same browser.
