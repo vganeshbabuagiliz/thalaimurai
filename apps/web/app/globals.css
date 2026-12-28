@@ -1271,3 +1271,14 @@ input[type="checkbox"] {
 .graph-canvas g:focus { outline: none; }
 .exhibit-qr { display: block; width: 256px; max-width: 100%; height: auto; background: white; margin-block: 1rem; }
 .access-panel { margin-block: 1.5rem; }
+.demo-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.5rem clamp(1rem, 5vw, 4rem); border-bottom: 1px solid #d9cbbb; }
+.demo-main { max-width: 1120px; margin: auto; padding: 1.5rem clamp(1rem, 4vw, 3rem) 3rem; }
+.demo-banner { padding: 1rem 1.25rem; border: 1px solid #d9cbbb; border-radius: 16px; background: #f6efe5; margin-bottom: 1.5rem; }
+.demo-entry { margin-block: 1.5rem; }
+.demo-guide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-block: 1.5rem; }
+.demo-guide article { padding: 1rem; border: 1px solid #d9cbbb; border-radius: 16px; }
+.demo-guide h2 { font-size: 1.1rem; }
+.demo-exhibit { text-align: left; color: inherit; padding: 0; background: transparent; display: block; white-space: normal; }
+.demo-exhibit:hover { background: #f6efe5; color: inherit; }
+.demo-main .gallery { max-width: 540px; grid-template-columns: 1fr; }
+@media (max-width: 600px) { .demo-header { flex-wrap: wrap; } .demo-guide { grid-template-columns: 1fr; } .demo-main .section-heading { flex-wrap: wrap; } }

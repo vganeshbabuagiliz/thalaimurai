@@ -8,7 +8,7 @@ type Relation = {
 };
 type Graph = { engine: string; story_id: string | null; relations: Relation[] };
 
-export default function GraphPanel({ exhibitId, revision }: { exhibitId: string; revision: string }) {
+export default function GraphPanel({ exhibitId, revision, demo = false }: { exhibitId: string; revision: string; demo?: boolean }) {
   const [graph, setGraph] = useState<Graph | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState("");
@@ -16,11 +16,11 @@ export default function GraphPanel({ exhibitId, revision }: { exhibitId: string;
   useEffect(() => {
     let ignore = false;
     setGraph(null); setSelected(""); setError("");
-    request<Graph>(`/exhibits/${exhibitId}/graph`).then(g => {
+    request<Graph>(`${demo ? "/demo" : ""}/exhibits/${exhibitId}/graph`).then(g => {
       if (!ignore) setGraph(g);
     }).catch(e => { if (!ignore) setError(e instanceof Error ? e.message : "The evidence graph could not be opened."); });
     return () => { ignore = true; };
-  }, [exhibitId, revision, attempt]);
+  }, [exhibitId, revision, attempt, demo]);
   const relation = graph?.relations.find(r => r.id === selected);
   return <section className="evidence-graph" aria-label="Evidence graph">
     <h3>How these memories connect</h3>

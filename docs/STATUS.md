@@ -1,5 +1,5 @@
 # Thalaimurai — Project status
-As of 28 Dec 2026 (IST) | Phase: Day 4 — native AGE, viewer access, QR and deletion implemented locally
+As of 28 Dec 2026 (IST) | Phase: TH-20 — credential-free fictional guest showcase implemented locally
 Owner: Ganesh Babu V
 
 ## Completed (owner confirmed)
@@ -31,6 +31,25 @@ Owner: Ganesh Babu V
 - Story replies may use 8192 tokens. Real Sarvam, five long fictional Tamil answers: 4096 failed 2/2, 8192 drafted 4/4; the support check handled 60 items.
 - Added `.github/workflows/test.yml` (not yet run: needs a push). Removed a duplicated README paragraph.
 - Local: API 87 passed. Web code unchanged; 31 tests and typecheck passed earlier the same day. OIDC behavior is tested with a mocked provider only.
+
+## TH-20 — Try the demo, 28 December 2026
+
+Owner approved a credential-free fictional showcase with private family museums protected. PR #2 was verified merged at `fdc4860` (including audit commit `ef804d9`); work started from that main revision on separate branch `feat/guest-fictional-demo`. This is the explicit demo-only exception recorded in PRD/USER_STORIES/ADR-10, not a general anonymous family viewer or P1 sandbox.
+
+- Welcome **Try the demo** opens `/demo` without credentials. A generated brass lamp, two scripted fictional accounts, unresolved 1978/1982 dates, unknown shop and source-linked person/place/event claims form the showcase. Narrative/claims are prewritten. Two real Bulbul synthetic voice readings were generated at provisioning and labelled; no human recording/consent or live story/STT generation is implied.
+- Separate default-off `/api/v1/demo/*` scope with signed 30-minute expiry/release epoch. No guest user, AuthSession, membership, processing job or paid browse call. Existing private sign-in survives demo entry/exit. Normal private API actor/membership requirements are unchanged.
+- Migration **0008** adds the controlled fictional release registry. Reserved fixture IDs, exact public fields/source links/status and Blob hashes are validated. Arbitrary museum selection, private pointer/media swaps, extra exhibits, altered/unpublished fixture data and cookie tampering fail closed. Demo seeding copies no family data and refuses ID collisions.
+- `tools/seed_demo.py --with-audio` provisions once and prepares genuine AGE relationships; repeat runs reuse the fixture/audio. Guest graph reads only traverse; no guest-triggered reconciliation/model calls. `DEMO_ENABLED=1` is enabled only in ignored local configuration for the preview; example defaults remain off. No public deployment/push is implied.
+
+Verification:
+
+- Full API regression **111 passed**, one upstream Starlette/AnyIO warning. Includes all merged audit tests plus default-off/missing fixture, guest reads, ID/query/body scope tampering, private published and draft read/write denial, media/source integrity, CSRF, signed-cookie expiry/epoch/forgery, disable/inactive release, and preservation of private login.
+- Web **36 passed**, TypeScript and optimized Next.js build passed. Covers welcome entry, demo-only requests/media URLs, hidden write controls even with conflicting props, startup retry, clearing expired content and gallery/story navigation.
+- `tools/verify_guest_demo.py` passed on real isolated PostgreSQL/AGE/private Azurite with provider calls forbidden. Verifies Secure/HttpOnly guest cookie, canonical fictional image and synthetic WAV/ranges, six native relations without graph regeneration, separate private published sentinel museum/media denial, no memberships/jobs and exit/kill switch. Sentinel fixtures cleaned; showcase retained. Ignored `.local/guest-demo-verification.json`.
+- Browser: signed out first; welcome CTA → fictional gallery → exhibit/conflicts → source playback (real synthetic WAV progressed, readyState 4) → graph selection with Enter → gallery → Leave demo. A private exhibit URL still showed only generic sign-in and no exhibit metadata. 375px/320px layouts had no page overflow; graph scroll stays contained. Mobile screenshot inspected, viewport reset.
+- Local production preview: `http://127.0.0.1:3015/demo`, API loopback `8015`; ignored local PID/log files. Replaced this session's older preview processes only. Existing PostgreSQL clusters and private family rows were preserved.
+
+Remaining: live hosted HTTPS/OIDC/Azure acceptance, physical-device checks and fluent Tamil/accessibility review as recorded below. No hands-on guest recorder or curator sandbox, P1 features, cloud provisioning, publication or submission added.
 
 ## Day 4 — TH-11 / TH-12 / TH-14, 28 December
 

@@ -85,5 +85,18 @@ As a contributor, I want control over my story.
 - TH-18 [P1] Filterable family timeline and printable QR labels.
 - TH-19 [P1] Offline capture queue only with explicit privacy safeguards.
 
+## Owner-approved demo release scope — 28 December 2026
+
+### TH-20 [Demo release] Explore a fictional museum without credentials
+As a judge, I want to select **Try the demo** from the submitted URL without receiving a password.
+- No account is required to view the fixed fictional showcase, its illustration, scripted sources, optional synthetic voice readings, unresolved accounts and native AGE graph/readable list.
+- A visible fictional/synthetic label distinguishes the prewritten showcase from real family testimony and live AI operations. Browsing makes no model calls.
+- Demo scope grants no family identity or membership. Normal private API routes and media still require normal authentication/authorization.
+- Client IDs, URL parameters and request bodies cannot select another museum, exhibit, source or media. Changed/unpublished fixture text, source links or media fail closed.
+- Guests cannot upload, record, generate AI output, invite, approve, edit or delete. These private workflows retain their existing authorization.
+- Demo is default-off and requires controlled provisioning. Expiry, changed release epoch, inactive/disabled demo, invalid cookies and explicit exit deny further reads in that browser until a fresh entry.
+- Entering/exiting the demo preserves any separate authenticated family session. No per-guest family user, membership or processing job is created.
+- Test positive guest reads and negative cross-museum/media/source access, write denial, CSRF, session expiry/tampering, fixture drift, retry and mobile/browser behavior. No hands-on guest sandbox or P1 feature is introduced.
+
 ## Definition of done
 Acceptance criteria tested with evidence; real Sarvam integrations distinguished from mocks; access control, consent and error paths tested; mobile UI checked; README and STATUS.md updated; no secrets/private data in repo. P0 first. Public repo and actual daily commits after official kickoff, with user authorization.

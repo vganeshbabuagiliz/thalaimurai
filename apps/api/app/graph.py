@@ -98,9 +98,13 @@ def reconcile(session, item, story):
             cypher(conn, graph, "MATCH (c:Claim) WHERE c.id=$claim AND c.exhibit=$exhibit "
                    "MERGE (g:ConflictGroup {exhibit:$exhibit, id:$group}) CREATE (g)-[:HAS_ACCOUNT]->(c)",
                    {"claim": claim.id, "exhibit": item.id, "group": story.id + ":" + claim.conflict_group})
+    return traverse(conn, graph, item.id, story.id, item.evidence_revision)
+
+
+def traverse(conn, graph, exhibit_id, story_id, evidence_revision):
     rows = cypher(conn, graph, "MATCH (e:Exhibit)-[:HAS_CLAIM]->(c:Claim)-[:SUBJECT]->(s:Entity), "
                   "(c)-[:OBJECT]->(o:Entity) WHERE e.exhibit=$exhibit AND c.story=$story AND c.revision=$revision "
-                  "RETURN c.id LIMIT 40", {"exhibit": item.id, "story": story.id, "revision": item.evidence_revision})
+                  "RETURN c.id LIMIT 40", {"exhibit": exhibit_id, "story": story_id, "revision": evidence_revision})
     return [json.loads(row[0]) if isinstance(row[0], str) else row[0] for row in rows]
 
 

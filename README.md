@@ -8,6 +8,35 @@ Working local flow: fixed development sign-in → private museum → object capt
 
 Continue through source-backed story drafting, unresolved accounts, curator approval, the next memory quest, native Apache AGE evidence traversal, separate viewer enrollment, private exhibit QR and source-aware deletion. Local acceptance is distinct from the remaining live OIDC, cloud and physical-device release checks.
 
+**Try the demo (TH-20):** an owner-approved guest showcase is available after explicit provisioning. It contains only fictional, prewritten accounts and synthetic voice samples; family museums retain normal sign-in and membership checks. Guest browsing is read-only and makes no paid model calls.
+
+## Credential-free fictional showcase — TH-20
+
+After local services and native AGE are ready:
+
+```powershell
+# apps/api: migrate through 0008
+.venv/Scripts/python -m alembic upgrade head
+# repository root: provision the fixed fictional fixture and native graph
+apps/api/.venv/Scripts/python tools/seed_demo.py --with-audio
+```
+
+Initial `--with-audio` provisioning makes **two real Bulbul TTS calls** for the fictional scripts. Repeat runs validate and reuse the existing fixture/audio without new TTS calls. Omit the flag for a text-only showcase. Speech is explicitly labelled synthetic; the narrative/claims are prewritten and are not represented as a live 105B/Saaras result. The cover is a generated illustration, not a family photograph.
+
+Set `DEMO_ENABLED=1` in the API environment and restart the API. The welcome page shows **Try the demo**, and `/demo` works without credentials. Keep `DEV_AUTH_ENABLED=0` on a public deployment and use the correct HTTPS `PUBLIC_ORIGIN`. Guest access itself needs no OIDC setup; private family sign-in still requires the managed provider. Do not expose the local development accounts.
+
+Only one fixed, separately seeded fictional museum is accepted. No museum ID environment switch can publish family data. Seed refuses reserved-ID collisions; it copies no existing family content. Demo sessions last 30 minutes, create no user/membership/job and preserve any existing family sign-in. Session expiry/release changes and inactive/disabled demo block every demo resource. Guest exit clears the current browser's demo scope; deliberate fresh entry is allowed. To withdraw the showcase, set `DEMO_ENABLED=0` and restart; the registry's `active` flag/epoch also provide operator-controlled withdrawal/session invalidation. Private authorization is unchanged.
+
+The API validates fixture content/source links and media seals. If they drift, the showcase becomes unavailable rather than serving changed data. Investigate and restore the known fictional fixture; never repoint it at a family museum. Guest graph traversal reads the projection prepared during seeding; it cannot regenerate missing graphs. Re-run the validated seed command to prepare a missing native projection. Media remains in the private Blob container and is served only through scoped demo endpoints.
+
+Verify with:
+
+```powershell
+apps/api/.venv/Scripts/python tools/verify_guest_demo.py
+```
+
+This uses real local PostgreSQL/AGE/private Blob storage, forbids provider calls, tests a separate private published sentinel museum and cleans only its own sentinel rows/media. It preserves the fictional showcase and records ignored `.local/guest-demo-verification.json`. Browser and API/unit evidence are recorded in STATUS.md. Hands-on guest recording, invitations and curator editing are intentionally outside this read-only showcase.
+
 **Development sign-in is a deliberately hardcoded local test account, not a live identity integration.** It requires `APP_ENV=development`, `DEV_AUTH_ENABLED=1` and an HTTP loopback PUBLIC_ORIGIN; invalid combinations fail startup. Disabling it rejects previously issued development sessions too. Production OIDC remains implemented but provider configuration/live verification is deferred at the owner's request.
 
 ## Start locally on Windows

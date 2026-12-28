@@ -43,6 +43,15 @@ class Membership(Base):
     status: Mapped[str] = mapped_column(String(20), default="active")
 
 
+class DemoRelease(Base):
+    __tablename__ = "demo_releases"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    museum_id: Mapped[str] = mapped_column(ForeignKey("museums.id"), unique=True)
+    epoch: Mapped[str] = mapped_column(String(64))
+    active: Mapped[bool] = mapped_column(Boolean, default=False)
+    media: Mapped[dict] = mapped_column(JSON)
+
+
 class ViewerInvitation(Base):
     __tablename__ = "viewer_invitations"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)

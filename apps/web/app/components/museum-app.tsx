@@ -31,6 +31,7 @@ type Auth = {
   development_login: boolean;
   oidc_login: boolean;
   csrf_token: string;
+  demo_enabled?: boolean;
 };
 type Exhibit = CapturedExhibit & { museum_id: string };
 
@@ -296,6 +297,11 @@ export default function MuseumApp() {
             <h2>Open your family museum</h2>
             {exhibitId && <p className="notice">This exhibit is private. Sign in with an authorized account. If you need access, ask your curator for a viewer invitation.</p>}
             <p>One private place for your objects, voices and memories.</p>
+            {auth?.demo_enabled && <div className="demo-entry">
+              <Link className="button" href="/demo" prefetch={false}>Try the demo <ArrowUpRight size={18} /></Link>
+              <p className="muted">No account needed. Explore a fictional museum, its sources and differing memories.</p>
+              <p className="eyebrow">OR SIGN IN TO YOUR PRIVATE MUSEUM</p>
+            </div>}
             {(authError || formError) && (
               <p className="error" role="alert">
                 {authError || formError}

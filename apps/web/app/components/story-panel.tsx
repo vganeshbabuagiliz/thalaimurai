@@ -52,10 +52,12 @@ export default function StoryPanel({
   exhibitId,
   csrf,
   curator,
+  demo = false,
 }: {
   exhibitId: string;
   csrf: string;
   curator: boolean;
+  demo?: boolean;
 }) {
   const [story, setStory] = useState<Story | null>(null),
     [published, setPublished] = useState(false),
@@ -73,7 +75,7 @@ export default function StoryPanel({
   }
   async function load() {
     const result = await request<{ story: Story | null; published?: boolean }>(
-      `/exhibits/${exhibitId}/story`,
+      `${demo ? "/demo" : ""}/exhibits/${exhibitId}/story`,
     );
     show(result.story);
     setPublished(!!result.published);
@@ -91,7 +93,7 @@ export default function StoryPanel({
   }
   useEffect(() => {
     void act(load);
-  }, [exhibitId]);
+  }, [exhibitId, demo]);
   const pending = !!job && ["queued", "running"].includes(job.status);
   useEffect(() => {
     if (!pending) return;
@@ -108,7 +110,8 @@ export default function StoryPanel({
     }, 1800);
     return () => clearInterval(timer);
   }, [job?.id, pending]);
-  const draft = curator && story?.status === "draft" && !story.stale;
+  const canCurate = curator && !demo;
+  const draft = canCurate && story?.status === "draft" && !story.stale;
   const changed = !!story?.blocks.some((b) => text[b.id] !== b.text);
   async function save(blocks: Block[]) {
     show(
@@ -125,13 +128,13 @@ export default function StoryPanel({
   return (
     <section className="panel story">
       <p className="eyebrow">THE STORY SO FAR</p>
-      <h2>{curator ? "Source-backed story" : "Family story"}</h2>
+      <h2>{demo ? "A fictional family story" : curator ? "Source-backed story" : "Family story"}</h2>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {curator && (
+      {canCurate && (
         <>
           <p className="muted">
             Drafted by AI from reviewed answers. Nothing is shown to family
@@ -186,7 +189,7 @@ export default function StoryPanel({
           updated draft.
         </p>
       )}
-      {curator && story?.stale && story.status !== "withdrawn" && (
+      {canCurate && story?.stale && story.status !== "withdrawn" && (
         <p className="notice" role="status">
           New evidence is available. Create an updated draft and review it.
           {published && " The approved story stays visible until you replace it."}
@@ -195,7 +198,7 @@ export default function StoryPanel({
       {story && story.status !== "withdrawn" && (
         <>
           <p className="badge">
-            {story.status === "approved" ? "Approved" : "AI draft · not published"}
+            {demo ? "Scripted demonstration · fictional" : story.status === "approved" ? "Approved" : "AI draft · not published"}
           </p>
           {story.blocks.length === 0 && (
             <p className="muted">
@@ -267,7 +270,7 @@ export default function StoryPanel({
               </details>
             </article>
           ))}
-          {story.claims.length > 0 && <GraphPanel exhibitId={exhibitId} revision={`${story.id}:${story.revision}:${story.status}:${story.stale}`} />}
+          {story.claims.length > 0 && <GraphPanel exhibitId={exhibitId} demo={demo} revision={`${story.id}:${story.revision}:${story.status}:${story.stale}`} />}
           {draft && story.blocks.length > 0 && (
             <div className="section-heading">
               <button
@@ -297,7 +300,7 @@ export default function StoryPanel({
           )}
         </>
       )}
-      {curator && story?.quest && !story.stale && (
+      {canCurate && story?.quest && !story.stale && (
         <section className="share-card" aria-label="Next memory quest">
           <h3>Next memory quest</h3>
           <p>{story.quest.en}</p>
