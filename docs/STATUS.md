@@ -229,3 +229,8 @@ Production OIDC provider, Azure configuration/budget/least-privilege runtime ide
 The owner explicitly approved publishing the development credentials and commit 2f75d72. The push succeeded to origin/main; the earlier automatic approval blocker is resolved for those values and this repository. Development guards remain unchanged.
 
 TH-01 and TH-02 are development-functional and locally verified, with release checks still open as listed above. TH-03 was selected for this slice and is now implemented/locally verified as recorded in the latest milestone above. docs/TH03_PLAN.md retains the ordered work and acceptance gate.
+
+## Demo setup fixes and README, 28 December
+
+- An interrupted `tools/seed_demo.py` run can be run again. The API now logs why the guest demo is unavailable.
+- README now describes the project. Setup, operation and verification moved to `docs/SETUP.md`.
