@@ -22,6 +22,7 @@ from .jobs import worker, process_one
 from .story import register_story_routes
 from .graph import register_graph_routes
 from .viewers import register_viewer_routes
+from .demo import configured as demo_configured, register_demo_routes
 from .sarvam import SarvamProvider
 from .models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum, User, ViewerInvitation, new_id
 from .media import AzureImageStore, CaptureBodyLimit, MAX_IMAGE_BYTES, MediaUnavailable, prepare_image
@@ -186,7 +187,7 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
     def auth_options(request: Request):
         if "csrf" not in request.session:
             request.session["csrf"] = secrets.token_urlsafe(32)
-        return {"development_login": dev_auth, "oidc_login": bool(discovery), "csrf_token": request.session["csrf"]}
+        return {"development_login": dev_auth, "oidc_login": bool(discovery), "csrf_token": request.session["csrf"], "demo_enabled": demo_configured()}
 
     @app.post("/api/v1/auth/dev", dependencies=[Depends(mutation)])
     def dev_login(request: Request, data: DevLoginInput, session: Session = Depends(db)):
@@ -369,4 +370,5 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
     register_story_routes(app, db, actor, mutation, membership, storage, session_secret, origin)
     register_graph_routes(app, db, actor, membership)
     register_viewer_routes(app, db, actor, mutation, membership, session_secret, origin)
+    register_demo_routes(app, db, mutation, storage)
     return app

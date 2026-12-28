@@ -41,6 +41,12 @@ AI outputs should carry contributor/source identifiers; final story is draft unt
 ## 8. Demo and success criteria
 Use synthetic/consented media, ideally one object with two contributor accounts and one unresolved detail. Demonstrate a first question answered in Tamil, source playback, conflicting detail or missing date, new invitation, updated story and evidence graph, then QR to access-controlled exhibit. A second phone or browser session works. No real personal materials in public repo. Target completion of every P0 acceptance criterion, real three-product integration and a live or recorded end-to-end demo. Measure number of contributors, contributions and unresolved questions solved; do not invent outcome statistics.
 
+### Owner-approved guest showcase — 28 December 2026 (TH-20)
+
+The owner approved a credential-free **Try the demo** option because judges may receive only the submitted URL. This is a narrow release/demo exception to authenticated viewer access: guests can read exactly one separately provisioned, fixed fictional museum through demo-only endpoints. It does not make family museums public, add anonymous family memberships, or allow an existing museum to be selected as public through configuration or a URL.
+
+The showcase contains a generated lamp illustration, prewritten fictional accounts with an unresolved year, a scripted story and genuine native AGE evidence traversal. Optional audio consists of explicitly labelled synthetic readings of the fictional scripts; it is not recorded family testimony or evidence of live story generation. Guest browsing makes no model calls and permits no uploads, invitations, editing, approval or deletion. A signed 30-minute demo scope, default-off configuration, fixture/source validation and media integrity checks protect the boundary. Existing managed sign-in, memberships and authorized QR access remain mandatory for private family museums. Hands-on guest recording and a curator sandbox are not included in this approval.
+
 ## 9. Provisional technical approach
 The approved architecture v1.0 supersedes the initial provisional approach: Next.js/TypeScript PWA, FastAPI, PostgreSQL with Apache AGE native graph and pgvector provisioning when feasible, private Azure Blob Storage, managed OIDC and same-origin HTTPS. Relational tables remain canonical for provenance and authorization; AGE projects source-linked claims. Semantic search/GraphRAG is deferred. No Redis/Celery in the initial release. See ARCHITECTURE.md for approved ADRs and infrastructure change boundaries.
 
