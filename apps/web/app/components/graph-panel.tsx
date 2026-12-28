@@ -2,14 +2,14 @@
 import { useEffect, useState } from "react";
 import { request } from "../lib/api";
 
+// One column per connection, so it fits a phone without sideways scrolling.
+const clip = (text: string, max: number) => text.length > max ? text.slice(0, max - 1) + "…" : text;
+
 type Relation = {
   id: string; subject: string; predicate: string; value: string; status: string;
   sources: { label: string; excerpt: string; audio_url: string | null }[];
 };
 type Graph = { engine: string; story_id: string | null; relations: Relation[] };
-
-// One column per connection, so it fits a phone without sideways scrolling.
-const clip = (text: string, max: number) => text.length > max ? text.slice(0, max - 1) + "…" : text;
 
 export default function GraphPanel({ exhibitId, revision }: { exhibitId: string; revision: string }) {
   const [graph, setGraph] = useState<Graph | null>(null);
