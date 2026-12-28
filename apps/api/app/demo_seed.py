@@ -51,6 +51,8 @@ def seed_fixture(session, store, voices=(), build_graph=True):
             for part, raw in parts.items():
                 key = f.blob_key(asset_id, part)
                 mime = "image/jpeg" if part == "preview" else "image/png" if asset_id == f.COVER_ID else "audio/wav"
+                # No release and no reserved rows exist, so anything here is from an interrupted run.
+                store.delete(key)
                 store.put(key, raw, mime)
                 written.append(key)
         session.add(User(id=f.OWNER_ID, issuer="urn:thalaimurai:fictional-demo", subject=f.VERSION, display_name="Fictional demo fixture"))

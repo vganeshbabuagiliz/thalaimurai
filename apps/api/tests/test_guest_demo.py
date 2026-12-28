@@ -2,6 +2,7 @@
 import time
 from base64 import b64encode
 import json
+from hashlib import sha256
 
 import pytest
 from fastapi.testclient import TestClient
@@ -191,3 +192,31 @@ def test_seed_idempotency_and_refusal_to_repurpose_an_existing_museum(setup):
         with pytest.raises(RuntimeError, match="Refusing"):
             seed_fixture(db, store, build_graph=False)
     assert not store.objects
+
+
+def test_interrupted_seed_can_be_run_again(setup):
+    app, _ = setup
+
+    class NoOverwrite(MemoryStore):  # like Azure upload_blob(overwrite=False)
+        stop = True
+        def put(self, key, data, mime):
+            assert key not in self.objects, "blob already exists"
+            super().put(key, data, mime)
+            if self.stop:
+                raise KeyboardInterrupt
+
+    store = NoOverwrite()
+    with app.state.sessions() as db, pytest.raises(KeyboardInterrupt):
+        seed_fixture(db, store, build_graph=False)
+    store.stop = False
+    with app.state.sessions() as db:
+        seed_fixture(db, store, build_graph=False)
+
+
+def test_changed_fixture_text_needs_a_new_version():
+    part = {"original": {"sha256": "", "bytes": 0}}
+    rows = f.records({f.COVER_ID: part, **{a: part for a in f.AUDIO_IDS}})
+    text = json.dumps({model.__name__: found for model, found in rows.items()}, sort_keys=True)
+    # A provisioned demo goes offline if its text changes under the same VERSION.
+    assert (f.VERSION, sha256(text.encode()).hexdigest()) == ("fictional-demo-v1", "02c216cfbe97d555606fe4b83f34104b221d70bebd966f88dba871ad494b62c1"), \
+        "Demo text changed: bump VERSION in demo_fixture.py, then update this pair."
