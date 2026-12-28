@@ -1263,7 +1263,7 @@ input[type="checkbox"] {
 }
 .evidence-graph { margin-block: 1.5rem; }
 .graph-canvas { border: 1px solid var(--border, #d9cbbb); border-radius: 16px; padding: .5rem; margin-block: 1rem; overflow: auto; }
-.graph-canvas svg { width: 100%; min-width: 500px; display: block; }
+.graph-canvas svg { width: 100%; max-width: 360px; margin-inline: auto; display: block; }
 .graph-canvas g[role="button"] { cursor: pointer; color: #805538; }
 .graph-canvas rect { fill: #f6efe5; stroke: #805538; }
 .graph-canvas text { fill: #432f24; font: 15px sans-serif; }

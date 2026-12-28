@@ -20,6 +20,13 @@ Owner: Ganesh Babu V
 - UI_UX_DESIGN.md v1.0 and Thalaimurai_Wireframes.pdf: 24 screen specifications, all 14 P0 user stories mapped, 12 PDF pages; full baseline owner-approved. Static planning only.
 - Static token-pair contrast checks passed; real application accessibility and runtime testing remain pending.
 
+## Demo video, false disagreement and phone graph, 28 December
+
+- A suspected disagreement now needs a second Sarvam check that reads the quotes. Real Sarvam, fictional text, 5 runs each: room vs festival place flagged 0 (was 4), fair vs gift 5, 1978 vs 1982 5, two uses 0.
+- The evidence graph is one column per connection and no longer scrolls sideways on a phone.
+- Added `docs/demo/thalaimurai-demo.mp4`: phone-sized browser, not a physical phone.
+- API 88 passed, web 31 passed, typecheck and build passed.
+
 ## Whole-repo audit fixes, 28 December
 
 - Phone photos up to 50 MP are accepted (was 20 MP, which rejected 24 MP iPhone stills).
