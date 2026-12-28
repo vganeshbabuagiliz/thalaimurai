@@ -4,7 +4,7 @@ Every object has a story. A private, mobile-first family museum for the Sarvam Y
 
 ## Demo video
 
-[Watch the 79-second phone-view walkthrough](docs/demo/thalaimurai-demo.mp4). Recorded from a local test build with real Sarvam calls. The family data is made up, the object is a drawing and the relative's voice is AI-generated. No sound; captions on screen; AI waiting time shortened.
+[Download the 79-second phone-view walkthrough](docs/demo/thalaimurai-demo.mp4?raw=true). Recorded from a local test build with real Sarvam calls. The family data is made up, the object is a drawing and the relative's voice is AI-generated. No sound; captions on screen; AI waiting time shortened.
 
 ## Current development slice — TH-01–14, locally verified
 
