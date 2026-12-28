@@ -139,6 +139,16 @@ def invalidate(session, contribution):
     """A withdrawn answer takes every story generated from it with it, including claims and quotes."""
     item = session.scalar(select(Exhibit).where(Exhibit.id == contribution.exhibit_id).with_for_update())
     item.evidence_revision += 1
+    # Purge the exhibit projection in the same transaction when AGE is healthy.
+    # A durable job completes cleanup if AGE is temporarily unavailable; all reads
+    # still check the canonical revision and active sources before traversal.
+    from .graph import enabled, purge
+    if enabled(session):
+        try:
+            with session.begin_nested():
+                purge(session, item)
+        except Exception:
+            add_job(session, item.museum_id, item.id, "graph_cleanup", contribution.id)
     for story in session.scalars(select(Story).where(Story.exhibit_id == item.id).with_for_update()).all():
         if contribution.id not in story.source_ids:
             continue
@@ -147,6 +157,14 @@ def invalidate(session, contribution):
         story.status = "withdrawn"
         story.blocks = []
         story.quest = None
+        for question in session.scalars(select(InterviewQuestion).where(InterviewQuestion.generation_key == story.id)).all():
+            question.active = False
+            question.text_en = "Question withdrawn with its source."
+            question.text_ta = "Question withdrawn with its source."
+            for invite in session.scalars(select(Invitation).where(Invitation.question_id == question.id)).all():
+                from .interviews import now
+                invite.revoked_at = now()
+                invite.question_en = invite.question_ta = "Question withdrawn with its source."
         ids = list(session.scalars(select(Claim.id).where(Claim.story_id == story.id)))
         session.execute(delete(ClaimSource).where(ClaimSource.claim_id.in_(ids)))
         session.execute(delete(Claim).where(Claim.story_id == story.id))
@@ -226,6 +244,8 @@ def register_story_routes(app, db, actor, mutation, membership, storage, secret,
                            "status": claim.status, "conflict_group": claim.conflict_group, "sources": sources})
         return {"id": story.id, "status": story.status, "revision": story.revision, "stale": story.evidence_revision != item.evidence_revision,
                 "blocks": story.blocks, "claims": claims, "quest": story.quest if curator else None}
+
+    app.state.story_json = story_json
 
     @app.get("/api/v1/exhibits/{exhibit_id}/story")
     def read_story(exhibit_id: str, user: User = Depends(actor), session: Session = Depends(db)):

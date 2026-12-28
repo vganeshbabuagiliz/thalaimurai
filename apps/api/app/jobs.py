@@ -67,6 +67,13 @@ def process_one(app):
   elif kind=="deletion":
    for key in payload.get("keys",[]):app.state.get_storage().delete(key)
    output=True
+  elif kind=="graph_cleanup":
+   from .graph import purge
+   with sessions() as db:
+    job=db.get(ProcessingJob,job_id)
+    item=db.scalar(select(Exhibit).where(Exhibit.id==job.exhibit_id).with_for_update())
+    purge(db,item);db.commit()
+   output=True
   elif kind=="transcription":
    if not normalized:raise ProviderError("source_unavailable")
    if duration<=30000:output=provider.transcribe(app.state.get_storage().get(normalized),language)
@@ -142,6 +149,10 @@ def process_one(app):
      else:
       c.state="cleanup_failed"
       logger.error("cleanup_intervention_required job_id=%s",job_id)
+    if j.kind=="graph_cleanup":
+     if j.attempts<=len(DELETE_DELAYS):
+      j.status="queued";j.lease_until=now()+timedelta(minutes=DELETE_DELAYS[j.attempts-1])
+     else:logger.error("cleanup_intervention_required job_id=%s",job_id)
     if j.contribution_id and j.kind=="transcription":
      c=db.get(Contribution,j.contribution_id)
      if c and not c.deleted_at:c.state="transcription_failed"

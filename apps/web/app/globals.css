@@ -1261,3 +1261,13 @@ input[type="checkbox"] {
   min-height: 48px;
   cursor: pointer;
 }
+.evidence-graph { margin-block: 1.5rem; }
+.graph-canvas { border: 1px solid var(--border, #d9cbbb); border-radius: 16px; padding: .5rem; margin-block: 1rem; overflow: auto; }
+.graph-canvas svg { width: 100%; min-width: 500px; display: block; }
+.graph-canvas g[role="button"] { cursor: pointer; color: #805538; }
+.graph-canvas rect { fill: #f6efe5; stroke: #805538; }
+.graph-canvas text { fill: #432f24; font: 15px sans-serif; }
+.graph-canvas g:focus rect, .graph-canvas g[aria-pressed="true"] rect { stroke-width: 4px; fill: #ebdcc8; }
+.graph-canvas g:focus { outline: none; }
+.exhibit-qr { display: block; width: 256px; max-width: 100%; height: auto; background: white; margin-block: 1rem; }
+.access-panel { margin-block: 1.5rem; }

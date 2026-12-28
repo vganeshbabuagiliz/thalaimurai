@@ -23,6 +23,12 @@ Daily commits require active development on each day. No future commits, reminde
 | 29 Dec | All-P0 integration, mobile/accessibility and demo evidence |
 | 30 Dec | Final verification and owner-authorized submission by confirmed cutoff |
 
+## Day 4 implementation — 28 December 2026
+
+TH-11 native AGE was unblocked with an isolated loopback PostgreSQL 17 cluster, preserving the older PG18 environment. TH-12 now has separate authenticated viewer enrollment, revocation and a stable credential-free exhibit QR. TH-14 includes curator removal, story/quest withdrawal, native graph purge/retry and separate storage/graph cleanup progress. TH-10 was already implemented on Day 3.
+
+Verification and actual release limits are recorded in STATUS.md. Local integration distinguishes deterministic mocked Sarvam tests from the separate real Sarvam story/AGE regression. Real phone HTTPS scanning/recording/install, fluent Tamil review, production identity/cloud and final demo acceptance remain Day 5 work. Daily commit uses the actual current timestamp. No Day 4 push, social post, leaderboard update or final submission is implied.
+
 ## Social draft — day 1 (not published)
 
 Building Thalaimurai: “Every object has a story.” For the Call Family More track, we're creating a private family museum where an heirloom becomes a reason to ask a relative what they remember.

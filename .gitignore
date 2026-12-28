@@ -12,4 +12,5 @@ coverage/
 playwright-report/
 *.tsbuildinfo
 .test-tmp/
+.test-tmp-*/
 .local/

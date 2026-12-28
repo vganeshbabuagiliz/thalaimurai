@@ -10,6 +10,7 @@ import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import StoryPanel from "../app/components/story-panel";
 const api = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../app/lib/api", () => api);
+vi.mock("../app/components/graph-panel", () => ({ default: () => null }));
 export const story = {
   id: "s1",
   status: "draft",
@@ -52,7 +53,6 @@ it("gives viewers the story and sources without curator controls", async () => {
   render(<StoryPanel exhibitId="e" csrf="t" curator={false} />);
   await screen.findByText("A memory.");
   expect(screen.getAllByText("for festivals").length).toBeGreaterThan(0);
-  expect(screen.getByText("used for → festivals")).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
 });
 it("shows both conflicting accounts as unresolved", async () => {

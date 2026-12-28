@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { request } from "../lib/api";
+import GraphPanel from "./graph-panel";
 
 type Source = { label: string; excerpt: string; audio_url: string | null };
 type Claim = {
@@ -266,37 +267,7 @@ export default function StoryPanel({
               </details>
             </article>
           ))}
-          {story.claims.length > 0 && (
-            <section aria-label="Evidence connections">
-              <h3>How these memories connect</h3>
-              <p className="muted">
-                Select a connection to see its evidence.
-              </p>
-              {[...new Set(story.claims.map((c) => c.subject))].map(
-                (subject) => (
-                  <div key={subject}>
-                    <h4>{subject}</h4>
-                    <ul className="relations">
-                      {story.claims
-                        .filter((c) => c.subject === subject)
-                        .map((c) => (
-                          <li key={c.id} className={c.status}>
-                            <details>
-                              <summary>
-                                {c.predicate} → {c.value}
-                                {c.status === "conflicted" && " (unresolved)"}
-                                {c.status === "unknown" && " (not known)"}
-                              </summary>
-                              <Sources claim={c} />
-                            </details>
-                          </li>
-                        ))}
-                    </ul>
-                  </div>
-                ),
-              )}
-            </section>
-          )}
+          {story.claims.length > 0 && <GraphPanel exhibitId={exhibitId} revision={`${story.id}:${story.revision}:${story.status}:${story.stale}`} />}
           {draft && story.blocks.length > 0 && (
             <div className="section-heading">
               <button

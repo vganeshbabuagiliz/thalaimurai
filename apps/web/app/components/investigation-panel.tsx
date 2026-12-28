@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
 import { request } from "../lib/api";
+import RemovalPanel from "./removal-panel";
 type Question = { id: string; en: string; ta: string; revision: number };
 type Job = {
   id: string;
@@ -116,9 +117,11 @@ function QuestionCard({
 export default function InvestigationPanel({
   exhibitId,
   csrf,
+  onEvidenceRemoved,
 }: {
   exhibitId: string;
   csrf: string;
+  onEvidenceRemoved?: () => void;
 }) {
   const [questions, setQuestions] = useState<Question[]>([]),
     [invites, setInvites] = useState<Invite[]>([]),
@@ -333,10 +336,12 @@ export default function InvestigationPanel({
                   <audio controls preload="none" src={a.audio_url} />
                 </>
               )}
+              <RemovalPanel answerId={a.id} csrf={csrf} onRemoved={() => { void load(); onEvidenceRemoved?.(); }} />
             </article>
           ))
         )}
       </section>
+      <RemovalPanel exhibitId={exhibitId} />
     </section>
   );
 }

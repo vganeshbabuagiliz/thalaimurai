@@ -12,6 +12,7 @@ from sqlalchemy import select,delete
 from PIL import Image
 from app.main import create_app
 from app.models import Asset,Claim,ClaimSource,Story,Contribution,TranscriptVersion,ProcessingJob,RemovalReceipt,Invitation,InterviewQuestion,Exhibit,Museum,Membership,CaptureRequest
+from app.graph import connection,graph_name
 app=create_app(run_worker=False);origin=os.environ["PUBLIC_ORIGIN"];mid=None;report={"synthetic_only":True,"verified_at":datetime.now(timezone.utc).isoformat(),"checks":{}}
 def check(response,code=200):
  if response.status_code!=code:raise RuntimeError(f"{response.request.method} {response.request.url.path} -> {response.status_code}")
@@ -48,6 +49,7 @@ try:
   second=story();assert second["id"]!=first["id"] and not second["stale"];report["checks"]["refreshed_after_new_answer"]=True
   conflicts=[c for c in second["claims"] if c["status"]=="conflicted"]
   assert {"1978","1982"}<= {y for y in ("1978","1982") if any(y in c["value"] for c in conflicts)};report["checks"]["conflict_unresolved"]=len(conflicts)
+  graph=check(owner.get(f"/api/v1/exhibits/{eid}/graph"));assert graph["engine"]=="apache-age" and {c["id"] for c in graph["relations"]}=={c["id"] for c in second["claims"]};report["checks"]["native_age_with_real_sarvam"]=True
   check(owner.post(f"/api/v1/stories/{second['id']}/approve",json={"revision":second["revision"]},headers=h));report["checks"]["approved"]=True
   with TestClient(app,base_url=origin) as remover:
    rh={"Origin":origin,"X-CSRF-Token":remover.get("/api/v1/auth/options").json()["csrf_token"]}
@@ -60,6 +62,8 @@ except Exception as exc:
 finally:
  if mid:
   with app.state.sessions() as db:
+   conn=connection(db);g=graph_name(mid)
+   if conn.execute("SELECT 1 FROM ag_catalog.ag_graph WHERE name=%s",(g,)).fetchone():conn.execute("SELECT ag_catalog.drop_graph(%s,true)",(g,))
    keys=[k for a in db.scalars(select(Asset).where(Asset.museum_id==mid)) for k in (a.blob_key,a.preview_blob_key) if k]
    keys+=[c.normalized_blob_key for c in db.scalars(select(Contribution).where(Contribution.museum_id==mid)) if c.normalized_blob_key]
    for model in [ClaimSource,Claim,Story,RemovalReceipt,TranscriptVersion,ProcessingJob,Contribution,Invitation,InterviewQuestion,CaptureRequest,Asset,Exhibit,Membership]:db.execute(delete(model).where(model.museum_id==mid))

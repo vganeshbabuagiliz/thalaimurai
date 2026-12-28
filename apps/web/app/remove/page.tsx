@@ -7,6 +7,9 @@ type State = {
   state: string;
   access_removed: boolean;
   cleanup_complete: boolean;
+  graph_complete?: boolean;
+  graph_failed?: boolean;
+  storage_complete?: boolean;
 };
 export default function Remove() {
   const [state, setState] = useState<State | null>(null),
@@ -43,7 +46,7 @@ export default function Remove() {
     if (
       !state?.access_removed ||
       state.cleanup_complete ||
-      state.state === "cleanup_failed"
+      state.state === "cleanup_failed" || state.graph_failed
     )
       return;
     const timer = setInterval(
@@ -74,7 +77,7 @@ export default function Remove() {
               )}
             </p>
             <p>
-              {state.state === "cleanup_failed"
+              {state.state === "cleanup_failed" || state.graph_failed
                 ? ta
                   ? "தரவை நீக்க உதவி தேவை. பொறுப்பாளரைத் தொடர்பு கொள்ளுங்கள்."
                   : "Storage cleanup needs intervention. Contact the curator."
@@ -88,6 +91,7 @@ export default function Remove() {
                         "Private storage cleanup is pending. This page checks for updates.",
                       )}
             </p>
+            {state.graph_complete === false && <p>Evidence graph cleanup is pending. Removed sources are blocked from all evidence views.</p>}
             <p className="muted">
               {t(
                 "Provider and backup retention are separate from application storage cleanup.",
