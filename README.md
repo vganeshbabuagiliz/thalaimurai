@@ -2,6 +2,10 @@
 
 Every object has a story. A private, mobile-first family museum for the Sarvam Year-End Hackathon's Call Family More track.
 
+## Demo video
+
+[Watch the 79-second phone-view walkthrough](docs/demo/thalaimurai-demo.mp4). Recorded from a local test build with real Sarvam calls. The family data is made up, the object is a drawing and the relative's voice is AI-generated. No sound; captions on screen; AI waiting time shortened.
+
 ## Current development slice — TH-01–14, locally verified
 
 Working local flow: fixed development sign-in → private museum → object capture and supporting evidence → editable bilingual Sarvam questions → scoped invitation → consent → record or type → review and correct transcript → submit → curator source review. Azure Blob SDK stores the original and a metadata-free display preview. Upload retries use idempotency keys. Cross-family access, viewer restrictions, session revocation and CSRF remain enforced.

@@ -93,3 +93,22 @@ def test_oidc_redirect_and_museum_creators(tmp_path, monkeypatch):
         assert relative.post("/api/v1/viewer-enrollment", headers=headers).status_code == 200
         location, _ = login(relative)
         assert location == "/"
+
+
+def test_suspected_disagreement_needs_a_second_look():
+    from app.sarvam import Answer, Asked, Grouping, SarvamProvider, Support, Together
+    items = [{"id": "c:a", "statement": "lamp | kept in | prayer room", "quotes": ["q1"]},
+             {"id": "c:b", "statement": "lamp | placed at | entrance", "quotes": ["q2"]}]
+    for compatible, expected in ((True, []), (False, [["c:a", "c:b"]])):
+        provider = SarvamProvider()
+
+        def structured(prompt, payload, schema, max_tokens, *_):
+            if schema is Support:
+                return Support(missing="", supported=True)
+            if schema is Grouping:
+                return Grouping(questions=[Asked(question="where", answers=[Answer(id=i["id"], answer="x") for i in items], incompatible=True)])
+            assert [s["quotes"] for s in payload["statements"]] == [["q1"], ["q2"]]
+            return Together(all_can_be_true=compatible)
+
+        provider.structured = structured
+        assert provider.verify(items).conflicts == expected

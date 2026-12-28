@@ -8,6 +8,9 @@ type Relation = {
 };
 type Graph = { engine: string; story_id: string | null; relations: Relation[] };
 
+// One column per connection, so it fits a phone without sideways scrolling.
+const clip = (text: string, max: number) => text.length > max ? text.slice(0, max - 1) + "…" : text;
+
 export default function GraphPanel({ exhibitId, revision }: { exhibitId: string; revision: string }) {
   const [graph, setGraph] = useState<Graph | null>(null);
   const [error, setError] = useState("");
@@ -30,19 +33,19 @@ export default function GraphPanel({ exhibitId, revision }: { exhibitId: string;
       : !graph.relations.length ? <p>No active connections yet.</p>
       : <>
         <div className="graph-canvas">
-          <svg viewBox={`0 0 640 ${graph.relations.length * 100 + 20}`} role="group" aria-label="Interactive evidence connections">
-            {graph.relations.map((r, i) => <g key={r.id} transform={`translate(0,${i * 100 + 10})`}
+          <svg viewBox={`0 0 320 ${graph.relations.length * 190}`} role="group" aria-label="Interactive evidence connections">
+            {graph.relations.map((r, i) => <g key={r.id} transform={`translate(0,${i * 190 + 10})`}
               role="button" tabIndex={0} aria-label={`${r.subject}, ${r.predicate}, ${r.value}${r.status === "conflicted" ? ", unresolved" : r.status === "unknown" ? ", not known" : ""}`}
               aria-pressed={selected === r.id} onClick={() => setSelected(r.id)}
               onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(r.id); } }}>
               <title>{r.subject} → {r.predicate} → {r.value}</title>
-              <line x1="180" y1="35" x2="450" y2="35" stroke="currentColor" strokeWidth="2" strokeDasharray={r.status !== "reported" ? "7 5" : undefined} />
-              <rect x="5" y="5" width="180" height="60" rx="12" />
-              <rect x="450" y="5" width="180" height="60" rx="12" />
-              <text x="95" y="40" textAnchor="middle">{r.subject.length > 21 ? r.subject.slice(0, 20) + "…" : r.subject}</text>
-              <text x="540" y="40" textAnchor="middle">{r.value.length > 21 ? r.value.slice(0, 20) + "…" : r.value}</text>
-              <text x="320" y="22" textAnchor="middle">{r.predicate.length > 25 ? r.predicate.slice(0, 24) + "…" : r.predicate}</text>
-              <text x="320" y="65" textAnchor="middle">{r.status === "conflicted" ? "Unresolved" : r.status === "unknown" ? "Not known" : "Reported account"}</text>
+              <line x1="160" y1="44" x2="160" y2="112" stroke="currentColor" strokeWidth="2" strokeDasharray={r.status !== "reported" ? "7 5" : undefined} />
+              <rect x="5" y="4" width="310" height="40" rx="12" />
+              <rect x="5" y="112" width="310" height="40" rx="12" />
+              <text x="160" y="29" textAnchor="middle">{clip(r.subject, 34)}</text>
+              <text x="160" y="137" textAnchor="middle">{clip(r.value, 34)}</text>
+              <text x="172" y="73">{clip(r.predicate, 17)}</text>
+              <text x="172" y="96">{r.status === "conflicted" ? "Unresolved" : r.status === "unknown" ? "Not known" : "Reported account"}</text>
             </g>)}
           </svg>
         </div>
