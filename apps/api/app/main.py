@@ -5,7 +5,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from contextlib import asynccontextmanager
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 from authlib.integrations.starlette_client import OAuth
 from dotenv import load_dotenv
@@ -20,11 +20,25 @@ from .evidence import register_evidence_routes
 from .interviews import register_interview_routes
 from .jobs import worker, process_one
 from .story import register_story_routes
+from .graph import register_graph_routes
+from .viewers import register_viewer_routes
 from .sarvam import SarvamProvider
-from .models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum, User, new_id
+from .models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum, User, ViewerInvitation, new_id
 from .media import AzureImageStore, CaptureBodyLimit, MAX_IMAGE_BYTES, MediaUnavailable, prepare_image
 
 load_dotenv()
+
+
+def safe_auth_return(value):
+    if len(value) > 300 or "\\" in value or any(ord(c) < 32 for c in value):
+        return "/"
+    target = urlparse(value)
+    if target.scheme or target.netloc or target.fragment or target.path != "/":
+        return "/"
+    query = parse_qs(target.query)
+    if not set(query) <= {"museum", "exhibit"}:
+        return "/"
+    return value
 
 
 class DevLoginInput(BaseModel):
@@ -92,6 +106,7 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
     app.state.process_jobs_once = lambda: process_one(app)
     app.add_middleware(CaptureBodyLimit)
     app.add_middleware(SessionMiddleware, secret_key=session_secret, session_cookie="thalaimurai_session", https_only=parsed.scheme == "https", same_site="lax", max_age=3600)
+    creators = {s.strip() for s in os.environ.get("MUSEUM_CREATOR_SUBJECTS", "").split(",") if s.strip()}
     oauth = OAuth()
     discovery = os.environ.get("OIDC_DISCOVERY_URL")
     if discovery:
@@ -148,8 +163,11 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
         raw_id = secrets.token_urlsafe(32)
         session.add(AuthSession(id=sha256(raw_id.encode()).hexdigest(), user_id=user.id, expires_at=datetime.now(timezone.utc) + timedelta(hours=1)))
         session.commit()
+        viewer_invite = request.session.get("viewer_invite")
         request.session.clear()
         request.session.update(auth_id=raw_id, csrf=secrets.token_urlsafe(32))
+        if viewer_invite:
+            request.session["viewer_invite"] = viewer_invite
 
     def serialize_exhibit(session, item):
         asset = session.scalar(select(Asset).where(Asset.museum_id == item.museum_id, Asset.exhibit_id == item.id, Asset.kind == "cover", Asset.preview_blob_key.is_not(None)))
@@ -174,11 +192,12 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
     def dev_login(request: Request, data: DevLoginInput, session: Session = Depends(db)):
         if not dev_auth:
             raise HTTPException(404, "This resource is unavailable.")
-        if not secrets.compare_digest(data.username.encode(), b"curator@thalaimurai.local") or not secrets.compare_digest(data.password.encode(), b"thalaimurai-dev"):
+        account = {"curator@thalaimurai.local": ("fixed-curator", "Development curator"), "viewer@thalaimurai.local": ("fixed-viewer", "Development viewer")}.get(data.username)
+        if not account or not secrets.compare_digest(data.password.encode(), b"thalaimurai-dev"):
             raise HTTPException(401, "Check the development username and password.")
-        user = session.scalar(select(User).where(User.issuer == "urn:thalaimurai:development", User.subject == "fixed-curator"))
+        user = session.scalar(select(User).where(User.issuer == "urn:thalaimurai:development", User.subject == account[0]))
         if not user:
-            user = User(issuer="urn:thalaimurai:development", subject="fixed-curator", display_name="Development curator")
+            user = User(issuer="urn:thalaimurai:development", subject=account[0], display_name=account[1])
             session.add(user)
             session.flush()
         start_session(request, session, user)
@@ -192,6 +211,7 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
     async def login(request: Request):
         if not discovery:
             raise HTTPException(503, "Sign-in is not configured yet.")
+        request.session["auth_return_to"] = safe_auth_return(request.query_params.get("next", "/"))
         return await oauth.identity.authorize_redirect(request, origin + "/api/v1/auth/callback")
 
     @app.get("/api/v1/auth/callback")
@@ -210,8 +230,12 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
             user = User(issuer=info["iss"], subject=info["sub"], display_name=str(info.get("name", "Family member"))[:120])
             session.add(user)
             session.commit()
+        target = safe_auth_return(request.session.pop("auth_return_to", "/"))
         start_session(request, session, user)
-        return RedirectResponse("/")
+        pending = session.get(ViewerInvitation, request.session.get("viewer_invite", ""))
+        if pending and pending.redeemed_by:
+            request.session.pop("viewer_invite")
+        return RedirectResponse("/join" if request.session.get("viewer_invite") else target)
 
     @app.get("/api/v1/me")
     def me(request: Request, user: User = Depends(actor)):
@@ -236,6 +260,9 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
 
     @app.post("/api/v1/museums", status_code=201, dependencies=[Depends(mutation)])
     def create_museum(data: MuseumInput, user: User = Depends(actor), session: Session = Depends(db)):
+        # A public identity provider lets strangers sign in; a museum unlocks paid AI calls.
+        if discovery and user.issuer != "urn:thalaimurai:development" and user.subject not in creators:
+            raise HTTPException(403, "This account cannot create a museum. Ask the owner for access.")
         museum = Museum(title=data.title, owner_id=user.id)
         session.add(museum)
         session.flush()
@@ -340,4 +367,6 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
     register_evidence_routes(app, db, actor, mutation, membership, storage)
     register_interview_routes(app, db, actor, mutation, membership, storage, session_secret, origin)
     register_story_routes(app, db, actor, mutation, membership, storage, session_secret, origin)
+    register_graph_routes(app, db, actor, membership)
+    register_viewer_routes(app, db, actor, mutation, membership, session_secret, origin)
     return app

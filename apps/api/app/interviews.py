@@ -52,6 +52,7 @@ def add_job(session,museum_id,exhibit_id,kind,key,contribution_id=None,payload=N
  session.add(job);session.flush();return job
 
 def withdraw(session,c):
+  if c.deleted_at:return
   keys=[c.normalized_blob_key] if c.normalized_blob_key else []
   asset_ids=[key for key in [c.original_asset_id,c.prompt_asset_id] if key]
   for key in asset_ids:
@@ -68,6 +69,13 @@ def withdraw(session,c):
    asset=session.get(Asset,key)
    if asset:session.delete(asset)
   add_job(session,c.museum_id,c.exhibit_id,"deletion",c.id,contribution_id=c.id,payload={"keys":keys})
+
+def cleanup_status(session,c):
+  graph=session.scalar(select(ProcessingJob).where(ProcessingJob.kind=="graph_cleanup",ProcessingJob.request_key==c.id,ProcessingJob.museum_id==c.museum_id))
+  graph_complete=not graph or graph.status=="succeeded"
+  return {"id":c.id,"language":c.language,"state":c.state,"access_removed":bool(c.deleted_at),
+          "storage_complete":c.state=="deleted","graph_complete":graph_complete,
+          "graph_failed":bool(graph and graph.status=="failed"),"cleanup_complete":c.state=="deleted" and graph_complete}
 
 def audio_response(request,raw,mime):
   headers={"Accept-Ranges":"bytes","Content-Disposition":'inline; filename="recording"'};status=200
@@ -318,6 +326,18 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
   if not c or c.state!="submitted" or c.deleted_at or not c.original_asset_id:raise HTTPException(404,"This recording is unavailable.")
   curator_exhibit(session,c.exhibit_id,user);asset=session.get(Asset,c.original_asset_id);return audio_response(request,storage().get(asset.blob_key),asset.mime)
 
+ @app.delete("/api/v1/contributions/{contribution_id}",dependencies=[Depends(mutation)])
+ def curator_remove(contribution_id:str,user:User=Depends(actor),session:Session=Depends(db)):
+  c=session.get(Contribution,contribution_id,with_for_update=True)
+  if not c:raise HTTPException(404,"This private resource is unavailable.")
+  curator_exhibit(session,c.exhibit_id,user)
+  withdraw(session,c);session.commit();return cleanup_status(session,c)
+
+ @app.get("/api/v1/exhibits/{exhibit_id}/removals")
+ def removals(exhibit_id:str,user:User=Depends(actor),session:Session=Depends(db)):
+  item=curator_exhibit(session,exhibit_id,user)
+  return [cleanup_status(session,c) for c in session.scalars(select(Contribution).where(Contribution.exhibit_id==item.id,Contribution.museum_id==item.museum_id,Contribution.deleted_at.is_not(None))).all()]
+
  @app.post("/api/v1/deletion/exchange",dependencies=[Depends(mutation)])
  def removal_exchange(request:Request,data:TokenInput,session:Session=Depends(db)):
   receipt=session.scalar(select(RemovalReceipt).where(RemovalReceipt.token_hash==token_hash(secret,data.token,"removal")))
@@ -325,8 +345,8 @@ def register_interview_routes(app,db,actor,mutation,membership,storage,secret,or
   request.session["removal_id"]=receipt.id;return {"ready":True}
 
  @app.get("/api/v1/deletion")
- def removal_status(scope=Depends(scope_receipt)):
-  _,c=scope;return {"language":c.language,"state":c.state,"access_removed":bool(c.deleted_at),"cleanup_complete":c.state=="deleted"}
+ def removal_status(scope=Depends(scope_receipt),session:Session=Depends(db)):
+  _,c=scope;return cleanup_status(session,c)
 
  @app.delete("/api/v1/interview/contribution",dependencies=[Depends(mutation)])
  def remove(scope=Depends(scope_receipt),session:Session=Depends(db)):

@@ -43,6 +43,18 @@ class Membership(Base):
     status: Mapped[str] = mapped_column(String(20), default="active")
 
 
+class ViewerInvitation(Base):
+    __tablename__ = "viewer_invitations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    museum_id: Mapped[str] = mapped_column(ForeignKey("museums.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    redeemed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    redeemed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 class Exhibit(Base):
     __tablename__ = "exhibits"
     __table_args__ = (UniqueConstraint("museum_id", "id"),)

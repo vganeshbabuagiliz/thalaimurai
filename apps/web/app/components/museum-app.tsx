@@ -17,6 +17,7 @@ import CaptureForm, { type CapturedExhibit } from "./capture-form";
 import EvidencePanel from "./evidence-panel";
 import InvestigationPanel from "./investigation-panel";
 import StoryPanel from "./story-panel";
+import AccessPanel from "./access-panel";
 import { ApiError, request } from "../lib/api";
 
 type Museum = { id: string; title: string; role: string };
@@ -293,6 +294,7 @@ export default function MuseumApp() {
           <section className="signin-panel panel">
             <p className="eyebrow">WELCOME TO THALAIMURAI</p>
             <h2>Open your family museum</h2>
+            {exhibitId && <p className="notice">This exhibit is private. Sign in with an authorized account. If you need access, ask your curator for a viewer invitation.</p>}
             <p>One private place for your objects, voices and memories.</p>
             {(authError || formError) && (
               <p className="error" role="alert">
@@ -337,7 +339,7 @@ export default function MuseumApp() {
                 </details>
               </form>
             ) : auth?.oidc_login ? (
-              <a className="button" href="/api/v1/auth/login">
+              <a className="button" href={`/api/v1/auth/login?next=${encodeURIComponent(exhibitId ? `${museumHref}&exhibit=${encodeURIComponent(exhibitId)}` : museumHref)}`}>
                 Continue to sign in
                 <ArrowUpRight size={18} />
               </a>
@@ -456,6 +458,7 @@ export default function MuseumApp() {
                   <InstallHelp />
                 </section>
               </div>
+              {curator && <AccessPanel museumId={museumId} csrf={person.csrf_token} />}
             </>
           ) : !museumId ? (
             <section className="setup-layout">
@@ -624,11 +627,15 @@ export default function MuseumApp() {
                     curator={curator}
                   />
                   {curator && (
+                    <AccessPanel museumId={museumId} exhibitId={active.id} csrf={person.csrf_token} />
+                  )}
+                  {curator && (
                     <div className="exhibit-workspace">
                       <InvestigationPanel
                         key={`interview-${active.id}`}
                         exhibitId={active.id}
                         csrf={person.csrf_token}
+                        onEvidenceRemoved={() => setVersion(v => v + 1)}
                       />
                       <section className="panel">
                         <EvidencePanel

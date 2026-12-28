@@ -45,3 +45,4 @@ tzdata==2026.6
 urllib3==2.8.1
 uvicorn==0.34.0
 websockets==17.4
+qrcode==8.2

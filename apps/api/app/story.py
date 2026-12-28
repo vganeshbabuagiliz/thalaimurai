@@ -1,4 +1,5 @@
 """Source-linked story drafts. The model proposes; this module keeps only what the sources support."""
+import re
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request
@@ -8,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .interviews import CONSENT_VERSION, InviteInput, add_job, audio_response, issue_invitation, job_json
 from .sarvam import ProviderError
-from .models import Asset, Claim, ClaimSource, Contribution, Exhibit, InterviewQuestion, Invitation, Story, TranscriptVersion, User, new_id
+from .models import Asset, Claim, ClaimSource, Contribution, Exhibit, InterviewQuestion, Invitation, ProcessingJob, Story, TranscriptVersion, User, new_id
 
 CONTEXT_REF = "S0"
 
@@ -83,7 +84,7 @@ def save_story(session, item, sources, output, verdict, model):
         if label:
             flagged[question(claim)] = by_label.setdefault(label, question(claim))
         if any(ch.isdigit() for ch in claim.value):
-            values.setdefault(question(claim), set()).add(claim.value.casefold())
+            values.setdefault(question(claim), set()).add(tuple(re.findall(r"\d+", claim.value)))
     for key, found_values in values.items():
         if len(found_values) > 1:
             flagged.setdefault(key, key)
@@ -139,6 +140,16 @@ def invalidate(session, contribution):
     """A withdrawn answer takes every story generated from it with it, including claims and quotes."""
     item = session.scalar(select(Exhibit).where(Exhibit.id == contribution.exhibit_id).with_for_update())
     item.evidence_revision += 1
+    # Purge the exhibit projection in the same transaction when AGE is healthy.
+    # A durable job completes cleanup if AGE is temporarily unavailable; all reads
+    # still check the canonical revision and active sources before traversal.
+    from .graph import enabled, purge
+    if enabled(session):
+        try:
+            with session.begin_nested():
+                purge(session, item)
+        except Exception:
+            add_job(session, item.museum_id, item.id, "graph_cleanup", contribution.id)
     for story in session.scalars(select(Story).where(Story.exhibit_id == item.id).with_for_update()).all():
         if contribution.id not in story.source_ids:
             continue
@@ -147,6 +158,14 @@ def invalidate(session, contribution):
         story.status = "withdrawn"
         story.blocks = []
         story.quest = None
+        for question in session.scalars(select(InterviewQuestion).where(InterviewQuestion.generation_key == story.id)).all():
+            question.active = False
+            question.text_en = "Question withdrawn with its source."
+            question.text_ta = "Question withdrawn with its source."
+            for invite in session.scalars(select(Invitation).where(Invitation.question_id == question.id)).all():
+                from .interviews import now
+                invite.revoked_at = now()
+                invite.question_en = invite.question_ta = "Question withdrawn with its source."
         ids = list(session.scalars(select(Claim.id).where(Claim.story_id == story.id)))
         session.execute(delete(ClaimSource).where(ClaimSource.claim_id.in_(ids)))
         session.execute(delete(Claim).where(Claim.story_id == story.id))
@@ -227,6 +246,8 @@ def register_story_routes(app, db, actor, mutation, membership, storage, secret,
         return {"id": story.id, "status": story.status, "revision": story.revision, "stale": story.evidence_revision != item.evidence_revision,
                 "blocks": story.blocks, "claims": claims, "quest": story.quest if curator else None}
 
+    app.state.story_json = story_json
+
     @app.get("/api/v1/exhibits/{exhibit_id}/story")
     def read_story(exhibit_id: str, user: User = Depends(actor), session: Session = Depends(db)):
         item, curator = access(session, exhibit_id, user)
@@ -248,7 +269,10 @@ def register_story_routes(app, db, actor, mutation, membership, storage, secret,
             raise HTTPException(400, "Refresh the story screen and try again.")
         if not any(s["contribution_id"] for s in gather_sources(session, item)):
             raise HTTPException(409, "A story needs at least one reviewed family answer recorded under the current consent.")
-        job = add_job(session, item.museum_id, item.id, "story", user.id + ":" + key)
+        # A new answer queues its own draft; a second one would only be paid for twice.
+        job = session.scalar(select(ProcessingJob).where(ProcessingJob.exhibit_id == item.id, ProcessingJob.kind == "story",
+            ProcessingJob.status.in_(["queued", "running"])).order_by(ProcessingJob.created_at.desc()).limit(1)) \
+            or add_job(session, item.museum_id, item.id, "story", user.id + ":" + key)
         if job.exhibit_id != item.id:
             raise HTTPException(409, "This request was already used for another object.")
         session.commit()

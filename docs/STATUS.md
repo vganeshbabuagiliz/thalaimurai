@@ -1,5 +1,5 @@
 # Thalaimurai — Project status
-As of 27 Dec 2026 (IST) | Phase: P0 implementation — PWA correction and TH-04–07 verified locally
+As of 28 Dec 2026 (IST) | Phase: Day 4 — native AGE, viewer access, QR and deletion implemented locally
 Owner: Ganesh Babu V
 
 ## Completed (owner confirmed)
@@ -20,6 +20,51 @@ Owner: Ganesh Babu V
 - UI_UX_DESIGN.md v1.0 and Thalaimurai_Wireframes.pdf: 24 screen specifications, all 14 P0 user stories mapped, 12 PDF pages; full baseline owner-approved. Static planning only.
 - Static token-pair contrast checks passed; real application accessibility and runtime testing remain pending.
 
+## Whole-repo audit fixes, 28 December
+
+- Phone photos up to 50 MP are accepted (was 20 MP, which rejected 24 MP iPhone stills).
+- "1978" and "around 1978" are no longer shown as a disagreement.
+- After a viewer accepts an invitation, a later OIDC sign-in no longer returns to `/join`.
+- With OIDC configured, only subjects in `MUSEUM_CREATOR_SUBJECTS` can create a museum (empty: nobody). Set it before the first production sign-in.
+- Graph, job and worker failures log error class, database code and call path, without messages.
+- Story jobs are reserved for 15 minutes, and Generate returns the pending draft job instead of paying for a second one.
+- Story replies may use 8192 tokens. Real Sarvam, five long fictional Tamil answers: 4096 failed 2/2, 8192 drafted 4/4; the support check handled 60 items.
+- Added `.github/workflows/test.yml` (not yet run: needs a push). Removed a duplicated README paragraph.
+- Local: API 87 passed. Web code unchanged; 31 tests and typecheck passed earlier the same day. OIDC behavior is tested with a mocked provider only.
+
+## Day 4 — TH-11 / TH-12 / TH-14, 28 December
+
+Owner requested completing native AGE first in an isolated local database, then viewer access, QR and deletion, with docs and tests. This milestone supersedes the earlier open/partial notes below; those remain as dated history. No P1 started.
+
+| Story | Implemented and verified locally | Release limits |
+|---|---|---|
+| TH-11 | Genuine AGE projection and prepared openCypher traversal of shared entities, claims, sources and unresolved conflict groups. Museum-isolated graph names; canonical membership/source/revision checks; bounded queries; interactive keyboard-operable graph plus readable list and source quotes/playback. No SQL graph fallback. | Local runtime uses the community Windows AGE build; production packaging/least-privilege grants remain open. Entity labels reflect reported claims, not identified people or verified history. |
+| TH-12 | Separate seven-day, single-use viewer enrollment links, hash-only token persistence, fragment exchange, sign-in and explicit acceptance, viewer/member revocation. Stable server-generated exhibit QR contains no credential or personal details. Generic unauthenticated prompt; viewer reads approved content only. | Browser viewer path checked with the guarded local synthetic identity; live OIDC and physical second-device HTTPS scanning remain open. |
+| TH-14 | Curator-confirmed removal and contributor receipt share the withdrawal path. Transcript versions, claim excerpts, affected stories and generated quest snapshots removed/redacted; original/normalized/prompt Blob cleanup; AGE purge or durable retry, with reads blocked from stale/withdrawn evidence. Progress distinguishes storage and graph completion. | Provider/backup retention remains separate. No claim of immediate backup/provider erasure. |
+
+### Isolated database resolution
+
+- Existing project-local PG18 cluster at `127.0.0.1:55439` was preserved. No shared database/server configuration changed.
+- New `.local/postgres-age` cluster at **127.0.0.1:55440**, PostgreSQL **17.2**, AGE **1.5.0**, vector **0.8.0**. Both extensions and vector distance round-trip checked. Migration head **0007** applied.
+- No Docker or working WSL runtime was available. Portable community bundle: `ShanGor/apache-age-windows`, release `PG17/v1.5.0-rc0`; source and observed archive hashes are recorded in README. This resolves local native AGE testing; it does not approve that old community binary for production.
+- `tools/local_age.py` provisions only project-local files/services and points the existing ignored API `.env` at the new cluster, preserving other settings and keys. Old PG18 rows are not automatically migrated. Generated credentials and evidence remain ignored under `.local`.
+- Local admin role is a provisioning convenience, not a deployment runtime role. No semantic retrieval/embedding features added.
+
+### Verification evidence
+
+- Full API regression: **83 passed**, one upstream Starlette/AnyIO deprecation warning. Includes viewer token scope/expiry/revocation/replay, CSRF, role/cross-family denial, source-aware curator removal, derived quest redaction and graph-outage cleanup recovery. SQLite unit tests are not claimed as native AGE evidence.
+- Web tests: **31 passed**; TypeScript and Next.js production build passed. Includes keyboard relation selection/source disclosure, revision-change clearing/error retry, separate viewer/QR controls, removal confirmation/retry, enrollment expiry and network-exchange retry.
+- `tools/verify_day4.py`: real isolated PostgreSQL/AGE and private Azurite with **mocked Sarvam**, synthetic WAV/typed fixtures. Native SUBJECT/OBJECT/SUPPORTED_BY/HAS_ACCOUNT traversal, shared entity vertices, two conflicting accounts, separate viewer enrollment/session, approved audio, membership revocation, cross-family denial and native graph/Blob deletion passed. Own fixtures cleaned up. Ignored `.local/day4-verification.json`.
+- QR PNG independently decoded with ZXing-C++ 2.3.0 and matched the exact stable URL. Decoder installed only in ignored local verification tooling, not an application dependency.
+- Capture/supporting-evidence regression against the new PostgreSQL cluster/private Azurite passed via `tools/verify_local.py`: original preservation, image/PDF sources, retry deduplication, unchanged object/cover and sign-out media denial. Ignored `.local/integration-verification.json`.
+- `tools/verify_story.py`: **real Sarvam 105B** source-backed drafting, follow-up, conflicts, approval and withdrawal passed with fictional text on the new PostgreSQL cluster. The verifier also traverses native AGE; see latest `.local/story-verification.json`.
+- Browser: production preview, curator graph selection with Enter, source evidence and QR image loading; viewer fragment removal, local sign-in, explicit enrollment, gallery and approved exhibit without curator controls. 375px and 320px page reflow checked without page overflow; graph has its own horizontal scroll panel. Desktop layout also inspected. Fictional browser fixture is explicitly marked as prewritten test data, not live AI output.
+- Local preview for this review: `http://127.0.0.1:3014`, API on loopback `8014`; temporary PID/log records are ignored under `.local`. Restart old API processes before using the newly selected DB. Normal README startup remains web 3000/API 8000.
+
+### Next work / remaining release gates
+
+Day 5: all-P0 demo integration and physical-device acceptance. Verify real HTTPS phone camera/microphone/installation and QR scanning, live managed OIDC/callback, real Azure configuration and production AGE packaging/least-privilege identity. Fluent Tamil consent v3/copy and full accessibility review remain open. English consent v3 is owner-approved. Keep original/derived retention claims accurate. No deployment, push, social publication, points submission or final hackathon submission is included in this milestone.
+
 ## Code review fixes (TH-08/TH-09), 27 December
 
 - A verbatim quote is no longer enough: a second Sarvam 105B check must agree that the quotes state each claim and each story sentence, or it is dropped. Unsupported claims can no longer reach a draft unless the model check itself is wrong.
@@ -37,14 +82,14 @@ Owner: Ganesh Babu V
 | TH-08 | Done locally. AI draft from reviewed answers and curator context; claims kept only with a verbatim quote; curator edit/remove and approval; source quotes and playback; removal withdraws affected stories. |
 | TH-09 | Done locally. Differing accounts shown side by side as unresolved; the server words the disagreement and it cannot be edited out. Detection depends on the model labelling it, plus a check for differing numbers. |
 | TH-10 | Done locally. One question with reason; suggested person only if named in a source; curator creates the invitation; a new submission queues a refreshed draft. |
-| TH-11 | **Partial.** Readable list of source-linked connections with evidence. **Native Apache AGE graph and drawn view not built**: AGE is not installed for local PostgreSQL 18, and ADR-02 forbids a silent relational substitute. Owner decision needed. |
+| TH-11 | Historical Day 3 state: readable source-linked list only. Native AGE and interactive view completed locally in the Day 4 milestone above. |
 
 Verification: API 60 passed, web 24 passed, typecheck and build passed. `tools/verify_story.py` passed with real Sarvam 105B, local PostgreSQL and the Blob emulator (fictional typed answers). Curator story panel checked in a browser at 375px. Not checked: viewer account in a browser, a real phone, real Azure.
 
 Decisions needing owner review:
 - Consent is now `interview-2026-12-v3`: it adds story drafting by Sarvam and playback/quotes for invited members after approval. Only v3 answers are used in stories. Owner approved the English wording on 27 December; Tamil still needs fluent review.
 - Story text is English only (translation is TH-16, P1).
-- There is still no viewer invitation flow, so viewers exist only as seeded memberships (needed for TH-12).
+- Historical Day 3 gap: viewer invitation flow was absent. Day 4 adds real enrollment into viewer membership; seeded membership is no longer required for that flow.
 
 Restart any running API after pulling, and run `alembic upgrade head` (migration 0006).
 
@@ -53,11 +98,11 @@ Restart any running API after pulling, and run `alembic upgrade head` (migration
 - The contributor's browser identity now has its own 7-day cookie, so reopening the invitation works after the 1-hour session expires or a curator signs in on the same browser.
 - After a failed transcription the contributor can type the answer; the original recording is kept. The retry button is hidden once attempts are used up.
 - Verified: API 55 passed, web 20 passed, typecheck and production build passed. New Tamil copy needs fluent review. Not checked in a real browser or on a phone.
-- Open for TH-08: withdrawal must also bump the exhibit's `evidence_revision`.
+- Resolved by TH-08: withdrawal increments `evidence_revision`; Day 4 verifies derived story and native graph propagation.
 
 ## Interview fixes before TH-08
 
-The owner approved the 24-hour grace period. TH-14 now schedules unsubmitted drafts for deletion 24 hours after invitation expiry and queues cleanup immediately on revocation. The API worker checks up to 20 eligible drafts per minute. Submitted answers survive invitation expiry. Withdrawal removes transcript access and queues original, normalized and prompt audio deletion. Providers and backups have separate retention policies. Story and graph propagation remain open.
+The owner approved the 24-hour grace period. TH-14 schedules unsubmitted drafts for deletion 24 hours after invitation expiry and queues cleanup immediately on revocation. The API worker checks up to 20 eligible drafts per minute. Submitted answers survive invitation expiry. Withdrawal removes transcript access and queues original, normalized and prompt audio deletion. Providers and backups have separate retention policies. Story and graph propagation were open at this historical milestone and are covered by Day 4 above.
 
 Storage deletion retries after 1, 5, 30 and 120 minutes. After five unsuccessful attempts, check the cleanup_intervention_required log for the job ID. Investigate storage access and confirm remaining objects before operator remediation. The receipt distinguishes retrying, failed and completed cleanup. Batch transcription has a persistent 30-minute deadline per attempt, including across restarts.
 
@@ -84,7 +129,7 @@ Verification evidence:
 
 Open release gates: real HTTPS phone microphone recording and native installation; fluent Tamil UI/question review; real managed OIDC and Azure deployment; AGE/pgvector provisioning. Synthetic API audio and simulated permission tests do not establish native-device microphone behavior. No social publication or points submission performed.
 
-Next dependency: TH-08 source-backed draft and approval, followed by conflict comparison and approved native AGE graph work (TH-09/11), then quest/QR/full deletion propagation. No P1 started.
+Historical next dependency at this milestone was TH-08, then conflicts/native AGE, quest/QR/deletion. Those local implementation slices are now covered above; current next work is the Day 5 release/demo acceptance list. No P1 started.
 
 ## Earlier milestone — TH-03 supporting evidence, 25 December 2026 IST
 
@@ -132,7 +177,7 @@ Fixed local credentials: curator@thalaimurai.local / thalaimurai-dev. Dev login 
 
 No existing shared/system database was modified or restarted. Isolated local PostgreSQL uses its own project data directory and credentials. AGE/pgvector provisioning remains pending for the approved graph slice; no graph fallback added. The Blob emulator exercises Azure APIs locally and is not a live Azure deployment.
 
-### Next work
+### Earlier foundation plan (superseded by the Day 4 checkpoint)
 
 1. TH-03 supporting image/PDF evidence implemented locally; retain media-policy and real-device/cloud release checks.
 2. TH-04–07 real Sarvam questions/TTS/STT, scoped invitations, consent and transcript review.
