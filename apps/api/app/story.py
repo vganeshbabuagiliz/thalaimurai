@@ -1,4 +1,5 @@
 """Source-linked story drafts. The model proposes; this module keeps only what the sources support."""
+import re
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request
@@ -8,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .interviews import CONSENT_VERSION, InviteInput, add_job, audio_response, issue_invitation, job_json
 from .sarvam import ProviderError
-from .models import Asset, Claim, ClaimSource, Contribution, Exhibit, InterviewQuestion, Invitation, Story, TranscriptVersion, User, new_id
+from .models import Asset, Claim, ClaimSource, Contribution, Exhibit, InterviewQuestion, Invitation, ProcessingJob, Story, TranscriptVersion, User, new_id
 
 CONTEXT_REF = "S0"
 
@@ -83,7 +84,7 @@ def save_story(session, item, sources, output, verdict, model):
         if label:
             flagged[question(claim)] = by_label.setdefault(label, question(claim))
         if any(ch.isdigit() for ch in claim.value):
-            values.setdefault(question(claim), set()).add(claim.value.casefold())
+            values.setdefault(question(claim), set()).add(tuple(re.findall(r"\d+", claim.value)))
     for key, found_values in values.items():
         if len(found_values) > 1:
             flagged.setdefault(key, key)
@@ -268,7 +269,10 @@ def register_story_routes(app, db, actor, mutation, membership, storage, secret,
             raise HTTPException(400, "Refresh the story screen and try again.")
         if not any(s["contribution_id"] for s in gather_sources(session, item)):
             raise HTTPException(409, "A story needs at least one reviewed family answer recorded under the current consent.")
-        job = add_job(session, item.museum_id, item.id, "story", user.id + ":" + key)
+        # A new answer queues its own draft; a second one would only be paid for twice.
+        job = session.scalar(select(ProcessingJob).where(ProcessingJob.exhibit_id == item.id, ProcessingJob.kind == "story",
+            ProcessingJob.status.in_(["queued", "running"])).order_by(ProcessingJob.created_at.desc()).limit(1)) \
+            or add_job(session, item.museum_id, item.id, "story", user.id + ":" + key)
         if job.exhibit_id != item.id:
             raise HTTPException(409, "This request was already used for another object.")
         session.commit()

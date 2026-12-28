@@ -20,6 +20,18 @@ Owner: Ganesh Babu V
 - UI_UX_DESIGN.md v1.0 and Thalaimurai_Wireframes.pdf: 24 screen specifications, all 14 P0 user stories mapped, 12 PDF pages; full baseline owner-approved. Static planning only.
 - Static token-pair contrast checks passed; real application accessibility and runtime testing remain pending.
 
+## Whole-repo audit fixes, 28 December
+
+- Phone photos up to 50 MP are accepted (was 20 MP, which rejected 24 MP iPhone stills).
+- "1978" and "around 1978" are no longer shown as a disagreement.
+- After a viewer accepts an invitation, a later OIDC sign-in no longer returns to `/join`.
+- With OIDC configured, only subjects in `MUSEUM_CREATOR_SUBJECTS` can create a museum (empty: nobody). Set it before the first production sign-in.
+- Graph, job and worker failures log error class, database code and call path, without messages.
+- Story jobs are reserved for 15 minutes, and Generate returns the pending draft job instead of paying for a second one.
+- Story replies may use 8192 tokens. Real Sarvam, five long fictional Tamil answers: 4096 failed 2/2, 8192 drafted 4/4; the support check handled 60 items.
+- Added `.github/workflows/test.yml` (not yet run: needs a push). Removed a duplicated README paragraph.
+- Local: API 87 passed. Web code unchanged; 31 tests and typecheck passed earlier the same day. OIDC behavior is tested with a mocked provider only.
+
 ## Day 4 — TH-11 / TH-12 / TH-14, 28 December
 
 Owner requested completing native AGE first in an isolated local database, then viewer access, QR and deletion, with docs and tests. This milestone supersedes the earlier open/partial notes below; those remain as dated history. No P1 started.

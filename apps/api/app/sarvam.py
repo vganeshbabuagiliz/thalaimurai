@@ -98,7 +98,7 @@ class SarvamProvider:
    return [q.model_dump() for q in result.questions]
   except (KeyError,IndexError,TypeError,ValueError) as exc: raise ProviderError("provider_invalid_output") from exc
  def story(self,title,sources):
-  return self.structured(STORY_PROMPT,{"object":title,"sources":sources},StoryOut,4096,.1,"family_story")
+  return self.structured(STORY_PROMPT,{"object":title,"sources":sources},StoryOut,8192,.1,"family_story")
  def structured(self,prompt,payload,schema,max_tokens,temperature=0,name=None):
   # Sarvam JSON mode sometimes stops writing and pads blank lines to the token limit, so invalid output is retried warmer.
   for attempt in range(3):

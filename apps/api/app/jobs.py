@@ -9,6 +9,7 @@ from .interviews import withdraw, invitation_active,now
 from .sarvam import ProviderError,QuestionSet
 from .media import MediaUnavailable
 from .story import check_items,gather_sources,save_story
+from .graph import failure
 
 logger=logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ def process_one(app):
    db.commit()
    logger.error("cleanup_intervention_required job_id=%s",job.id)
    return True
-  job.status="running";job.lease_until=now()+timedelta(minutes=3)
+  job.status="running";job.lease_until=now()+timedelta(minutes=15 if job.kind=="story" else 3)  # a story makes many slow provider calls
   claim_id=uuid4().hex;job.payload={**job.payload,"_claim":claim_id}
   if job.kind=="transcription" and "deadline" not in job.payload:
    job.payload={**job.payload,"deadline":(now()+timedelta(minutes=30)).timestamp()}
@@ -157,12 +158,12 @@ def process_one(app):
      c=db.get(Contribution,j.contribution_id)
      if c and not c.deleted_at:c.state="transcription_failed"
     db.commit()
-  logger.warning("processing_job_failed job_id=%s kind=%s code=%s",job_id,kind,code)
+  logger.warning("processing_job_failed job_id=%s kind=%s code=%s error=%s",job_id,kind,code,failure(exc))
  return True
 
 async def worker(app):
  while True:
   try:did_work=await asyncio.to_thread(process_one,app)
   except asyncio.CancelledError:raise
-  except Exception:did_work=False;logger.warning("processing_worker_unavailable")
+  except Exception as exc:did_work=False;logger.warning("processing_worker_unavailable error=%s",failure(exc))
   await asyncio.sleep(.2 if did_work else 1)

@@ -5,7 +5,9 @@ reconciles its projection, and resolves returned claim IDs against live sources.
 No SQL/list fallback is used when AGE is unavailable.
 """
 import json
+import logging
 import os
+import traceback
 from hashlib import sha256
 from uuid import uuid4
 
@@ -15,6 +17,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import Claim, ClaimSource, Contribution, Exhibit, Story, User
+
+
+logger = logging.getLogger(__name__)
+
+
+def failure(exc):
+    """Error class, database code and call path only: messages can carry family text."""
+    path = " > ".join(f"{os.path.basename(f.filename)}:{f.lineno}" for f in traceback.extract_tb(exc.__traceback__)[-6:])
+    return f"{type(exc).__name__} sqlstate={getattr(exc, 'sqlstate', None)} at={path}"
 
 
 def enabled(session):
@@ -121,7 +132,8 @@ def register_graph_routes(app, db, actor, membership):
             session.commit()
         except HTTPException:
             raise
-        except Exception:
+        except Exception as exc:
+            logger.error("graph_read_failed %s", failure(exc))
             session.rollback()
             raise HTTPException(503, "The evidence graph is unavailable. Please try again later.")
         return {"engine": "apache-age", "story_id": story.id, "evidence_revision": item.evidence_revision, "relations": relations}

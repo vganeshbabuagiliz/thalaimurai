@@ -110,8 +110,6 @@ API unit tests use synthetic SQLite fixtures; UI unit tests simulate permissions
 
 Stop other API workers pointed at the same local database before running integration verifiers, so a live worker cannot take a deterministic mock test's jobs. For optional independent QR decoding, install `zxing-cpp==2.3.0` with `pip install --target .local/verify-deps zxing-cpp==2.3.0`; `verify_day4.py` then records the decoded URL comparison. The decoder is verification tooling, not an application dependency.
 
-Stop other API workers pointed at the same local database before running integration verifiers, so a live worker cannot take a deterministic mock test's jobs. For optional independent QR decoding, install `zxing-cpp==2.3.0` with `pip install --target .local/verify-deps zxing-cpp==2.3.0`; `verify_day4.py` then records the decoded URL comparison. The decoder is verification tooling, not an application dependency.
-
 ## Supporting evidence — TH-03
 
 Open an object → **Supporting evidence** → **Add supporting evidence**. Choose a JPEG/PNG/WebP image (up to 10 MiB) or static, unencrypted PDF (up to 15 MiB and 200 pages), enter a source label, then attach. Attachments are optional. The original object/cover is unchanged if an attachment fails; the selected file and label stay available for retry within the active browser session.
@@ -156,7 +154,7 @@ Curators can confirm **Remove answer** in reviewed answers; contributors retain 
 
 TH-11/12/14 now pass local implementation checks. Physical second-device QR scanning over HTTPS, real phone microphone/camera/native installation, fluent Tamil consent/copy review, full accessibility review, live managed OIDC and real Azure remain release gates. Production AGE packaging and least-privilege provisioning require controlled validation. pgvector is provisioned locally; semantic retrieval stays deferred. No P1 started.
 
-For deployment, use real private Blob configuration, a dedicated least-privilege PostgreSQL role, controlled migrations, HTTPS PUBLIC_ORIGIN, a random session secret and managed OIDC. Set `DEV_AUTH_ENABLED=0`; do not deploy local-service credentials. Shared server or AGE extension changes require the approvals in ARCHITECTURE.md.
+For deployment, use real private Blob configuration, a dedicated least-privilege PostgreSQL role, controlled migrations, HTTPS PUBLIC_ORIGIN, a random session secret and managed OIDC. List the OIDC subject (`sub`) of each account allowed to create a museum in `MUSEUM_CREATOR_SUBJECTS` (comma separated; empty means nobody). The `users` table shows it after first sign-in. Set `DEV_AUTH_ENABLED=0`; do not deploy local-service credentials. Shared server or AGE extension changes require the approvals in ARCHITECTURE.md.
 
 ## Competition delivery
 

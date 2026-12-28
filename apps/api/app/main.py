@@ -23,7 +23,7 @@ from .story import register_story_routes
 from .graph import register_graph_routes
 from .viewers import register_viewer_routes
 from .sarvam import SarvamProvider
-from .models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum, User, new_id
+from .models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum, User, ViewerInvitation, new_id
 from .media import AzureImageStore, CaptureBodyLimit, MAX_IMAGE_BYTES, MediaUnavailable, prepare_image
 
 load_dotenv()
@@ -106,6 +106,7 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
     app.state.process_jobs_once = lambda: process_one(app)
     app.add_middleware(CaptureBodyLimit)
     app.add_middleware(SessionMiddleware, secret_key=session_secret, session_cookie="thalaimurai_session", https_only=parsed.scheme == "https", same_site="lax", max_age=3600)
+    creators = {s.strip() for s in os.environ.get("MUSEUM_CREATOR_SUBJECTS", "").split(",") if s.strip()}
     oauth = OAuth()
     discovery = os.environ.get("OIDC_DISCOVERY_URL")
     if discovery:
@@ -231,6 +232,9 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
             session.commit()
         target = safe_auth_return(request.session.pop("auth_return_to", "/"))
         start_session(request, session, user)
+        pending = session.get(ViewerInvitation, request.session.get("viewer_invite", ""))
+        if pending and pending.redeemed_by:
+            request.session.pop("viewer_invite")
         return RedirectResponse("/join" if request.session.get("viewer_invite") else target)
 
     @app.get("/api/v1/me")
@@ -256,6 +260,9 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
 
     @app.post("/api/v1/museums", status_code=201, dependencies=[Depends(mutation)])
     def create_museum(data: MuseumInput, user: User = Depends(actor), session: Session = Depends(db)):
+        # A public identity provider lets strangers sign in; a museum unlocks paid AI calls.
+        if discovery and user.issuer != "urn:thalaimurai:development" and user.subject not in creators:
+            raise HTTPException(403, "This account cannot create a museum. Ask the owner for access.")
         museum = Museum(title=data.title, owner_id=user.id)
         session.add(museum)
         session.flush()
