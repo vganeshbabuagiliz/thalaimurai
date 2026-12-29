@@ -1,6 +1,6 @@
 # Docker deployment on the approved D2als_v6 VM
 
-Owner selected `Standard_D2als_v6` (2 vCPU / 4 GiB RAM) on 28 December 2026. This setup prepares UI/API containers, same-origin HTTPS and Key Vault startup integration. PostgreSQL is external and **pending owner confirmation**. No VM, vault, storage, DNS or registry resource is created by these files.
+Owner selected `Standard_D2als_v6` (2 vCPU / 4 GiB RAM) on 28 December 2026. This setup prepares UI/API containers, same-origin HTTPS and Key Vault startup integration. The app is live with Azure PostgreSQL and email OTP. See [DEPLOYMENT.md](DEPLOYMENT.md) for resources and hosted verification. These Compose files do not provision Azure resources themselves.
 
 ## Layout
 
@@ -19,8 +19,8 @@ The deployment is one VM, with host failure/maintenance downtime. Build images o
 3. Key Vault network rules permitting the API's chosen route and managed identity metadata reachable from its container. Production bootstrap uses only `ManagedIdentityCredential`, with no Azure CLI, service-principal environment or developer-identity fallback. Azure public-cloud `https://<name>.vault.azure.net` endpoints are supported by this entrypoint.
 4. Separate private production/test Blob accounts as agreed. Pre-create the production container; the app checks its privacy and will not create it. Store the production connection string in the production vault. Local test credentials remain separate in the existing local setup.
 5. Confirm the public hostname (example `thalaimurai.agiliztech.ai`), DNS pointing to the static VM IP and inbound TCP 80/443 for HTTPS issuance/renewal and application access. Keep API/UI ports unexposed. Administration/network policy is configured separately.
-6. **External PostgreSQL with native AGE is not selected yet.** Confirm host/version/TLS, database, runtime/provisioning roles and extension permissions before running migrations or starting the application. pgvector remains optional for P0. Shared-server changes retain the architecture approval boundaries.
-7. Select/configure managed OIDC for private-family sign-in. The fictional read-only guest showcase can operate without OIDC; the full private-family acceptance gate remains open.
+6. Azure PostgreSQL Flexible Server `stepout2play-db`, dedicated `thalaimurai_db`, native AGE preloaded. Migration 0009 and runtime-role traversal passed. Future schema changes must target only this database; shared-server changes retain the architecture approval boundaries.
+7. App-owned email OTP is configured (ADR-12); hosted delivery, sign-in and sign-out passed. OIDC is optional legacy configuration. Full private-family/device acceptance remains open.
 
 Docker containers share the VM trust boundary; managed identity is not a per-container identity system. The UI's internal-only network and lack of credentials reduce exposure, but trusted VM administration and images remain necessary. Secrets loaded by the API are kept in the process environment, not written to the host `.env`, image layers or build arguments. Do not enable SDK HTTP/debug or request access logging.
 
@@ -28,25 +28,25 @@ Docker containers share the VM trust boundary; managed identity is not a per-con
 
 Current authentication is app-owned email OTP, not Auth0 (ADR-12). The dedicated SMTP credentials are already in Key Vault. Read [EMAIL_OTP.md](EMAIL_OTP.md) for migration 0009, curator email allowlist, SMTP identity and end-to-end acceptance; earlier OIDC instructions below apply only to the retained optional legacy mode.
 
-Separate cloud test/production storage accounts and private containers are now provisioned; names, verification and credential handoff are recorded in [BLOB_STORAGE.md](BLOB_STORAGE.md). Authenticated application checks remain pending.
+Separate cloud test/production storage accounts and private containers are now provisioned; names, verification and credential handoff are recorded in [BLOB_STORAGE.md](BLOB_STORAGE.md). Hosted private production Blob checks passed; see the deployment record.
 
 Azure PostgreSQL Flexible Server uses `AGE_PRELOADED=1` in the deployment configuration. Graph sessions skip `LOAD 'age'` while retaining transaction-local search path and query timeout. Local/self-hosted installations retain the default `AGE_PRELOADED=0` connection loading. Set 0 explicitly only for a host that requires session loading; there is no automatic retry/fallback to LOAD after an Azure failure.
 
-Azure PostgreSQL Flexible Server uses `AGE_PRELOADED=1` in the deployment configuration. Graph sessions skip `LOAD 'age'` while retaining transaction-local search path and query timeout. Local/self-hosted installations retain the default `AGE_PRELOADED=0` connection loading. Set 0 explicitly only for a host that requires session loading; there is no automatic retry/fallback to LOAD after an Azure failure.
-
-The production vault was created on 29 December 2026: `kv-thalaimurai-prod` in `rg-thalaimurai-prod-ci`, Central India/MCPP. The blank ignored `.env.kv`, repeatable uploader commands and exact provisioning record are in [KEY_VAULT.md](KEY_VAULT.md). Fill and run the uploader as values become available; the vault is currently empty. VM identity access and PostgreSQL remain pending.
+The production vault was created on 29 December 2026: `kv-thalaimurai-prod` in `rg-thalaimurai-prod-ci`, Central India/MCPP. The blank ignored `.env.kv`, repeatable uploader commands and exact provisioning record are in [KEY_VAULT.md](KEY_VAULT.md). The six required email-OTP app secrets are populated; VM identity and PostgreSQL runtime access passed. Use the uploader for later authorized secret updates.
 
 Default prefix is `thalaimurai`, configurable through `KEY_VAULT_SECRET_PREFIX`:
 
 | Secret name | API variable | Value |
 |---|---|---|
-| `thalaimurai-database-url` | `DATABASE_URL` | Confirmed external `postgresql+psycopg://.../thalaimurai_db` with required TLS/credentials. **Pending PostgreSQL decision.** |
+| `thalaimurai-database-url` | `DATABASE_URL` | Confirmed external `postgresql+psycopg://.../thalaimurai_db` with required TLS/credentials. Dedicated runtime login configured and verified. |
 | `thalaimurai-session-secret` | `SESSION_SECRET` | Stable random secret of at least 32 characters; keep it consistent across restarts. |
 | `thalaimurai-storage-connection-string` | `AZURE_STORAGE_CONNECTION_STRING` | Production private Blob credential/configuration. |
 | `thalaimurai-sarvam-api-key` | `SARVAM_API_KEY` | Server-side Sarvam key. |
+| `thalaimurai-smtp-username` | `SMTP_USERNAME` | Dedicated application SMTP login. |
+| `thalaimurai-smtp-password` | `SMTP_PASSWORD` | Dedicated SMTP credential. |
 | `thalaimurai-oidc-client-secret` | `OIDC_CLIENT_SECRET` | Required only when OIDC discovery URL and client ID are configured. |
 
-Create the four required secrets before startup. Missing, unreadable, blank, disabled, expired or not-yet-valid secrets block startup. Existing environment secret values are not fallbacks; all lookups and validation must succeed before any values are applied or the application/maintenance command executes. Startup failure emits a fixed safe code, without provider exception text or values. The existing local `uvicorn app.main:create_app --factory` flow does not run this Docker-only bootstrap.
+Create the four core secrets plus SMTP username/password before email-OTP startup. Missing, unreadable, blank, disabled, expired or not-yet-valid secrets block startup. Existing environment secret values are not fallbacks; all lookups and validation must succeed before any values are applied or the application/maintenance command executes. Startup failure emits a fixed safe code, without provider exception text or values. The existing local `uvicorn app.main:create_app --factory` flow does not run this Docker-only bootstrap.
 
 For user-assigned identity, set `AZURE_CLIENT_ID` to its client ID; empty selects the VM's system-assigned identity. Grant only production vault access needed by this deployment. The current Blob adapter still uses the fetched connection string; direct Blob managed-identity authentication is not implemented.
 

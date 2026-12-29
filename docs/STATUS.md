@@ -1,14 +1,14 @@
 # Thalaimurai — Project status
-As of 28 Dec 2026 (IST) | Phase: TH-20 — credential-free fictional guest showcase implemented locally
+As of 29 Dec 2026 (IST) | Phase: Azure deployment live; hosted smoke checks passed, full device/P0 acceptance pending
 Owner: Ganesh Babu V
 
 ## TH-01 / TH-11 / TH-13 Azure VM deployment checkpoint — 29 December 2026
 
 Owner authorized creating the selected VM and deploying/testing the app. Created `vm-thalaimurai-prod-ci` (D2als_v6, Ubuntu 24.04, 64 GiB Standard SSD, Central India/MCPP), static IP `20.204.83.250`, web-only inbound rules and DNS `thalaimurai.agiliztech.ai`. Installed Docker/Compose and built both committed-source Linux images successfully. Scoped VM managed identity to Key Vault secret reads and private deployment-artifact reads. Populated required app secrets without placing values in source or image builds.
 
-**Blocked before application startup:** the VM reaches PostgreSQL, but `stepout2play_dbadmin` authentication failed using the ignored local administrator file. No migrations/runtime-role setup completed and no other database was changed. Owner must correct the local credential before deployment can finish. HTTPS, hosted AGE, guest demo and OTP mailbox delivery remain pending; the VM is running and incurring charges. See [deployment checkpoint](../deploy/vm/DEPLOYMENT.md).
+**Live:** [thalaimurai.agiliztech.ai](https://thalaimurai.agiliztech.ai). Owner corrected the local credential; migration 0009 and dedicated `thalaimurai_app_prod` setup completed only in `thalaimurai_db`. Runtime AGE graph creation/query passed without LOAD. No other database migration/server restart performed. API/UI healthy, proxy running; TLS and HTTP redirect passed. Real managed-identity Key Vault reads and private Blob upload/read/delete passed.
 
-Real API container managed-identity/Key Vault loading passed. Private production Blob upload/read/delete passed with synthetic content and cleanup. No email was sent.
+Owner authorized one OTP email and supplied the received code: hosted sign-in, session/CSRF rotation, authenticated museum list, replay denial and sign-out revocation passed. Fictional guest demo enabled with two real Sarvam synthetic voice samples. Hosted story/AGE graph/private Blob image/audio ranges/demo session boundaries and private API denial passed. Browser demo, source selection, playback and mobile 390/320px layouts passed. Remaining: full hosted private-family contribution/review/deletion flow, physical device recording/install/private QR, Tamil review and load testing. TH-17 remains gated on full P0 checks. See [deployment record](../deploy/vm/DEPLOYMENT.md). No push/submission performed.
 
 ## TH-01 / TH-12 / TH-13 email OTP — 29 December 2026
 

@@ -22,25 +22,49 @@ not included in the source archive or image builds. VM `.env` contains configura
 only. The initial curator allowlist is the operator's existing Azure account email;
 change `MUSEUM_CREATOR_EMAILS` in the VM configuration if a different curator is needed.
 
-## Verification and blocker
+## Live verification
 
 Both Linux Docker images built successfully. Public DNS resolves to the VM.
 The real API container loaded all required secrets through its managed identity and
 successfully uploaded, read and deleted a synthetic blob in the private production
 container. No family data or email was used in this verification.
-PostgreSQL is reachable from the VM, but rejected the administrator credential from
-the ignored `.local/postgres-admin.env`. No application database migrations, runtime
-role grants or graph probes completed. The existing database/server configuration
-was not changed by this failed authentication attempt.
+The owner corrected the local administrator credential and authorized resuming.
+Migrations through `0009` completed only in `thalaimurai_db`. Created dedicated login
+`thalaimurai_app_prod`, with CONNECT/CREATE on that database and required public/AGE
+schema data permissions. Native graph creation/query passed under this runtime role
+with transaction rollback, without `LOAD 'age'`. No other application database was
+migrated and no server restart or parameter change was needed for deployment.
 
-The app is **not live yet**. HTTPS issuance, application startup, native AGE under the
-runtime role, fictional demo seeding, email delivery and hosted end-to-end tests remain
-pending. Correct `PGPASSWORD` locally and resume the encrypted provisioning step.
+The app is live at [https://thalaimurai.agiliztech.ai](https://thalaimurai.agiliztech.ai).
+TLS validation and HTTP-to-HTTPS redirect passed. API and UI are healthy; Caddy is
+running. Snapshot memory: API 87 MiB, UI 52 MiB, proxy 17 MiB. This is an idle smoke
+snapshot, not a concurrency or media-processing capacity result.
+
+Hosted checks passed:
+
+- Anonymous museum/profile access denied, missing CSRF denied, invalid OTP denied;
+  secure/HttpOnly cookie and no-store/privacy headers present.
+- One explicitly authorized OTP email sent to the owner. Owner supplied the received
+  code; successful sign-in, session/CSRF rotation, museum list access, OTP replay denial
+  and sign-out revocation passed. The test session was signed out.
+- Fixed fictional demo seeded with two real Sarvam synthetic speech readings, stored
+  in private Blob. Demo start/end, approved story, native AGE traversal, image and
+  both WAV downloads/ranges passed. Guest access did not unlock private museum APIs;
+  an unknown demo exhibit was denied.
+- Browser: welcome, demo gallery/exhibit, source selection and audio playback passed.
+  Checked 390px and 320px layouts; no horizontal overflow at 320px. Reset browser
+  viewport after testing.
+
+Remaining release acceptance: physical phone camera/microphone/PWA installation,
+second-device private QR enrollment, full hosted curator-to-relative recording and
+review/deletion flow, Tamil language review and load/concurrency behavior. These
+checks are not established by the hosted smoke tests or the earlier mocked suites.
+
 No shared administrator password was stored in Key Vault or the deployment archive.
-The dedicated runtime credential in Key Vault is reserved for `thalaimurai_app_prod`.
-
-The VM is running and incurs compute/disk/IP charges while database access is blocked.
-Do not reset the shared server administrator password without separate authorization.
+The VM-only handoff private key was removed after successful provisioning. The app
+uses only its dedicated runtime database credential. The running VM incurs normal
+compute/disk/IP charges. Do not reset the shared administrator password without
+separate authorization.
 
 ## Operator locations
 
@@ -49,8 +73,8 @@ Do not reset the shared server administrator password without separate authoriza
   and SSH is not exposed by the VM network rules.
 - VM build log: `/var/log/thalaimurai-build.log`.
 - VM runtime configuration: `/opt/thalaimurai/releases/67f410e/deploy/vm/.env`.
-- Temporary encrypted database handoff uses a VM-only private key in
-  `/run/thalaimurai-provision/transfer.key`; remove it after successful provisioning.
+- For a future administrator handoff, generate a fresh VM-only transfer key. The
+  completed deployment's temporary key has been removed; its ciphertext is not reusable.
 
 Do not push a new release merely to publish operational status. No repository push
 or hackathon submission was authorized by this deployment request.
