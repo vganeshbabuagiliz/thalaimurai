@@ -2,6 +2,10 @@
 
 Commands run from the repository root unless a block says otherwise. Project overview: [README](../README.md).
 
+For the pending hosted environment, resource decisions and configuration handoff, see [INFRA_CHECKLIST.md](INFRA_CHECKLIST.md). The local commands below are not a production deployment procedure.
+
+The owner-approved D2als_v6 Docker/Key Vault setup is documented in [deploy/vm/README.md](../deploy/vm/README.md). Docker image and live Azure checks remain separate from the native local verification below; PostgreSQL is pending owner confirmation.
+
 ## Credential-free fictional showcase — TH-20
 
 After local services and native AGE are ready:

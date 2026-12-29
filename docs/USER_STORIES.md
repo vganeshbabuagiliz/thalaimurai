@@ -81,9 +81,20 @@ As a contributor, I want control over my story.
 ## Optional stories
 - TH-15 [P1] OCR supporting document with review and source reference.
 - TH-16 [P1] Translated story and synthetic narration clearly labeled; original retained.
-- TH-17 [P1] Additional regional language after validating support.
+- TH-17 [P1] Add Hindi, Telugu, Malayalam, Bengali and Kannada after the P0 checks are completed (owner-approved 28 December 2026); retain Tamil and English for seven contributor/interview languages total. Implementation has not started.
 - TH-18 [P1] Filterable family timeline and printable QR labels.
 - TH-19 [P1] Offline capture queue only with explicit privacy safeguards.
+
+### TH-17 — Approved language expansion, 28 December 2026
+
+As a contributor, I want to hear questions and contribute in Hindi, Telugu, Malayalam, Bengali or Kannada, alongside the existing Tamil and English options.
+
+- Start only after the remaining P0 checks pass, including hosted identity/storage/database, physical-device and Tamil/accessibility acceptance recorded in STATUS.md. Approval is for the subsequent TH-17 work, not to bypass these gates.
+- Validate the selected Sarvam models, locale codes and voices for each language before enabling it. Unsupported or unverified combinations must not be presented as working options.
+- Provide matching question text/audio, consent and interview instructions, transcript review, submission, removal and error/retry copy for each enabled language, with fluent copy review.
+- Preserve original recordings and machine-original/reviewed transcripts and their source language. Recheck invitation, consent, access and deletion behavior across languages.
+- Verify real prompt audio/transcription with synthetic or consented samples, automated provider-mocked regressions, script/font rendering and mobile recording/review behavior. Record evidence per language; additional options alone do not establish support.
+- This expands the contributor/interview flow. Translated published stories and their synthetic narration remain separate TH-16 work.
 
 ## Owner-approved demo release scope — 28 December 2026
 

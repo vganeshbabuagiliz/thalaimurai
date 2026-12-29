@@ -23,6 +23,8 @@ Daily commits require active development on each day. No future commits, reminde
 | 29 Dec | All-P0 integration, mobile/accessibility and demo evidence |
 | 30 Dec | Final verification and owner-authorized submission by confirmed cutoff |
 
+Owner sequencing update, 28 December: TH-17 is approved for Hindi, Telugu, Malayalam, Bengali and Kannada, only after all remaining P0 checks pass. The seven-language target includes existing Tamil/English support. No fixed completion date is committed for TH-17; do not displace Day 5 P0 acceptance or the final submission checks. Infrastructure handoff: [INFRA_CHECKLIST.md](INFRA_CHECKLIST.md).
+
 ## Day 4 implementation — 28 December 2026
 
 TH-11 native AGE was unblocked with an isolated loopback PostgreSQL 17 cluster, preserving the older PG18 environment. TH-12 now has separate authenticated viewer enrollment, revocation and a stable credential-free exhibit QR. TH-14 includes curator removal, story/quest withdrawal, native graph purge/retry and separate storage/graph cleanup progress. TH-10 was already implemented on Day 3.

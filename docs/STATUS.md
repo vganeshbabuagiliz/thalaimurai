@@ -2,6 +2,27 @@
 As of 28 Dec 2026 (IST) | Phase: TH-20 — credential-free fictional guest showcase implemented locally
 Owner: Ganesh Babu V
 
+## TH-13 / P0 deployment preparation — Docker VM and Key Vault, 28 December 2026
+
+- Owner selected D2als_v6 (2 vCPU / 4 GiB) and authorized UI/API Docker plus Key Vault integration; ADR-11 supersedes the Container Apps preference. PostgreSQL is external and pending the owner's confirmation. No VM/vault/storage/DNS/registry was provisioned and no deployment/push was performed.
+- Added production API/web Dockerfiles, restricted build contexts, standalone Next.js output, `compose.yaml`, Caddy same-origin HTTPS routing and non-secret `deploy/vm/.env.example`. API/UI run non-root with read-only roots and temp/cache mounts; only TCP 80/443 is published. API is limited to 2 GiB, UI 768 MiB and proxy 192 MiB; concurrent large image workload remains unverified on this 4 GiB host.
+- API Docker startup loads required database/session/Blob/Sarvam secrets and optional OIDC client secret through managed identity before app import/exec. Missing/invalid/unavailable secrets fail closed with safe errors, no stale-env fallback or partial update. Standard local uvicorn/dev behavior is unchanged. Migrations and guest seeding are explicit operator commands after the database/roles are confirmed.
+- Verification: **156 API tests passed**, including **42 Key Vault bootstrap tests**; one upstream warning. **36 web tests**, TypeScript and production standalone build passed. Standalone welcome/manifest and privacy headers worked. Dependency consistency and full pinned Linux CPython 3.12 x86-64 wheel resolution passed.
+- Official standalone Compose 5.8.1 and Caddy 2.11.9 passed configuration validation. `tools/verify_vm_config.py` passed real loopback UI/API path, cookie, audio-range, oversized-upload and failed-proxy log-redaction checks with synthetic stubs and no Azure/provider calls. Windows sandbox sockets required escalation for proxy/full API tests. The Linux image build/non-root/dependency/UI smoke job was added to GitHub Actions but has not run.
+- Remaining: actual Docker image builds/runs (no engine installed here), VM managed identity/Key Vault network/RBAC, PostgreSQL/AGE, real Blob, OIDC, DNS/TLS, physical device and full P0 acceptance. Runbook and exact secret contract: [deploy/vm/README.md](../deploy/vm/README.md). TH-17 remains gated on P0 completion.
+
+## Proposed VM hosting evaluation — 28 December 2026
+
+- Owner is considering a Linux VM running Docker UI/API, Key Vault for secrets, separate cloud test/production Blob storage and DNS under `agiliztech.ai`; PostgreSQL choice is pending the owner's check. This remains a proposal rather than a provisioned deployment or an approved replacement of the Container Apps preference.
+- [VM_HOSTING_PROPOSAL.md](VM_HOSTING_PROPOSAL.md) records feasibility, required code/deployment integration, live MCPP Central India quota and Microsoft retail prices. Recommended worked example: `Standard_D2as_v6` (2 vCPU / 8 GiB), about INR 3,974/month compute and a provisional INR 5,000–5,500/month light-use allowance excluding PostgreSQL, Sarvam, tax and listed variable services.
+- Quota read succeeded: regional 30/52, Dasv6 8/10, Dalsv6 10/20 and Bsv2 6/10 vCPUs. Per-SKU restrictions/allocation were not established; the prolonged full catalog queries were stopped. No cloud resources, permissions, DNS records or deployments were changed.
+
+## TH-17 approved next scope and infrastructure handoff — 28 December 2026
+
+- Owner approved adding Hindi, Telugu, Malayalam, Bengali and Kannada **after the P0 checks are completed**. Together with Tamil and English, the target is seven contributor/interview languages. This records future scope only; no additional language is implemented or verified yet.
+- Remaining P0 hosted/cloud, physical-device, Tamil and accessibility checks still take precedence. Per-language provider, voice, consent/copy, script rendering and real-flow verification are required before enabling TH-17 options. Story translation/narration remains TH-16.
+- Infrastructure tasks and exact configuration handoff are recorded in [INFRA_CHECKLIST.md](INFRA_CHECKLIST.md). This is a repository-based pending/unverified list, not a live Azure inventory. The owner will work on infrastructure; no cloud resources, identity registrations or deployments were changed in this documentation update.
+
 ## Completed (owner confirmed)
 - Hackathon registration
 - Sarvam Discord joined

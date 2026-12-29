@@ -28,7 +28,7 @@ Demonstrate the entire loop: object → questions → real relative contribution
 
 ## 5. P1 (only if P0 is complete)
 - Optional OCR/Document AI extraction for wedding invitations or letters (curator confirms).
-- Kannada/Hindi or other supported languages after Tamil/English verified.
+- TH-17 owner-approved 28 December 2026: add Hindi, Telugu, Malayalam, Bengali and Kannada to the existing Tamil/English contributor interview flow, only after the P0 checks are completed. Target seven languages total; implementation and per-language provider/copy validation are pending. Story translation/narration remains separate TH-16 scope.
 - Translation and narrated translated stories, visual family timeline, printed QR label template, lightweight offline queue, extra graph filtering.
 
 ## 6. Explicitly outside hackathon scope

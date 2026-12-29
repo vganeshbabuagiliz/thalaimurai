@@ -47,6 +47,8 @@ The **guest demo** shows one fictional family museum without an account. It is r
 
 To run everything locally (Windows, Node 22+, Python 3.12, PostgreSQL), follow the [setup guide](docs/SETUP.md#start-locally-on-windows).
 
+For the prepared Docker UI/API deployment on an Azure D2als_v6 VM with Key Vault secrets, see the [VM deployment runbook](deploy/vm/README.md). PostgreSQL and live cloud acceptance are still pending.
+
 ## Where it stands
 
 A hackathon build, tested locally. Real phone recording and installation, fluent Tamil copy review, a full accessibility review, live sign-in and cloud deployment are still to be checked. Stories are currently written in English.

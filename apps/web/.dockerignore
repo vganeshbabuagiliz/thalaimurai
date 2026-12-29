@@ -1,0 +1,14 @@
+# Allowlist the production web build inputs. In particular, never send .env,
+# node_modules, .next, tests or local credentials to the Docker build context.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!next-env.d.ts
+!app/
+!app/**
+!public/
+!public/**
+**/.env
+**/.env.*

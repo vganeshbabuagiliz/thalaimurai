@@ -4,6 +4,14 @@ Version 1.0 | Owner-approved 24 December 2026 (IST) | Implementation record upda
 Product owner: Ganesh Babu V | Sarvam Year-End Hackathon: Call Family More
 Tagline: Every object has a story.
 
+## ADR-11 — Owner-approved VM Docker preparation, 28 December 2026
+
+The owner selected **Standard_D2als_v6 (2 vCPU / 4 GiB RAM)** and authorized Docker UI/API packaging with Key Vault integration. This supersedes the Container Apps hosting preference for the initial release. It authorizes preparation of the repository, not VM/resource creation, public deployment, shared-server changes or publication. PostgreSQL remains external and pending owner confirmation; native AGE, private Blob, OIDC, same-origin HTTPS and P0 privacy/release gates remain unchanged.
+
+`compose.yaml` runs non-root production Next.js and FastAPI containers behind Caddy. Only proxy TCP 80/443 is published; the UI has an internal-only network and no cloud credentials. Read-only application filesystems have bounded temp/cache mounts. The single API process retains the existing PostgreSQL-backed worker. Initial memory limits fit the selected 4 GiB host but require workload verification. This is a single-VM availability design.
+
+The API image entrypoint uses Azure managed identity to fetch Key Vault secrets before importing or executing the application. It requires production/HTTPS/native AGE settings, stages every secret before applying values, refuses stale environment fallbacks and emits safe startup codes rather than provider messages. Credentials are not image-build inputs or host `.env` contents. The public-cloud vault endpoint, VM identity/role/network access and live rotation need hosted verification. PostgreSQL migrations and fictional demo seeding are explicit operator commands, never container startup actions. See [deployment runbook](../deploy/vm/README.md) for required secret names, role boundaries, configuration and validation limits.
+
 ## Implementation record — Day 4, 28 December 2026
 
 The owner authorized an isolated local database to unblock native AGE, followed by TH-11/12/14 implementation and testing. The planning statements below describe the original baseline; current acceptance evidence and remaining release gates are in STATUS.md. No approved P0/P1 scope was changed.
@@ -71,7 +79,7 @@ The API is the authority for access control and state; web components never acce
 | Media | Azure Blob Storage private containers | Owner's existing Azure experience; originals remain protected |
 | Identity | Managed OIDC (provider selection open) | Avoid building password management; viewer membership enforced internally |
 | AI | Server-side adapter for real Sarvam REST/Batch and chat | Replaceable mock for tests only; real integration required for demo |
-| Deployment | Azure Container Apps (web/API), existing shared Azure PostgreSQL Flexible Server if safe and compatible; dedicated Thalaimurai database; private storage; HTTPS routing | Familiar cloud, simple deployable units; availability, budget, accounts, PostgreSQL major version, both extension versions, shared capacity and maintenance window to verify |
+| Deployment | Owner-selected Azure D2als_v6 Linux VM with Docker UI/API, Caddy HTTPS and Key Vault (ADR-11); external PostgreSQL selection pending, dedicated Thalaimurai database/native AGE required; private test/production Blob storage | Cost-conscious initial host; resource provisioning, live identity/vault/network access, PostgreSQL compatibility/capacity and hosted release gates still to verify |
 | Observability | Structured logs with correlation IDs and status, request latency/model usage, no content | Diagnose failure without leaking family memories |
 
 Deployment fallback: if shared-server changes are unsafe, incompatible or cannot be scheduled, discuss a dedicated dev Azure PostgreSQL instance or self-managed PostgreSQL + AGE + pgvector container/VM with the owner. If only pgvector is unavailable, defer it rather than block P0. If AGE is unavailable, do not silently switch to a relational graph. Verify first that the selected Azure Flexible Server major version and region allowlist AGE, and that the application can execute graph queries with a least-privilege runtime role. Azure documentation confirms support: https://learn.microsoft.com/en-us/azure/postgresql/extensions/concepts-extensions-considerations ; Apache AGE overview: https://age.apache.org/overview/ ; version-specific releases: https://age.apache.org/download/ . No live verification has run. Neo4j Community is only a contingency to discuss with the owner if AGE proves infeasible; it is not selected. No provider switch or public publication without authorization. Pin compatible dependency and extension versions at kickoff.

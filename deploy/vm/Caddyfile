@@ -1,0 +1,44 @@
+{
+	admin off
+	persist_config off
+	# No HTTP access log. Redact request/cookie/URI fields from proxy error logs.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request delete
+				resp_headers delete
+			}
+		}
+	}
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 15s
+			read_body 180s
+			idle 2m
+		}
+	}
+}
+
+https://{$PUBLIC_HOST} {
+	request_body {
+		max_size 26MiB
+	}
+	header {
+		-Server
+		Cache-Control "no-store"
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+	}
+	@api path /api /api/*
+	handle @api {
+		# Preserve /api and all subpaths; handle_path would strip the prefix.
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
