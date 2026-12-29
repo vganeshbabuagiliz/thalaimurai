@@ -22,3 +22,40 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Build production images
+        run: |
+          docker build -f apps/api/Dockerfile -t thalaimurai-api:ci .
+          docker build -f apps/web/Dockerfile -t thalaimurai-web:ci apps/web
+      - name: Check Linux API dependencies and non-root execution
+        run: |
+          docker run --rm --read-only --tmpfs /tmp --entrypoint python thalaimurai-api:ci -c "import os, av, psycopg, azure.identity, azure.keyvault.secrets; from pathlib import Path; assert os.getuid() == 10001; assert not Path('.env').exists(); assert Path('/app/tools/seed_demo.py').is_file()"
+          if docker run --rm -e PUBLIC_ORIGIN=https://deployment.example.test thalaimurai-api:ci > /tmp/startup.log 2>&1; then
+            echo 'API unexpectedly started without vault configuration'
+            exit 1
+          fi
+          grep -q container_configuration_invalid /tmp/startup.log
+      - name: Validate Compose and proxy behavior without Azure
+        run: |
+          docker create --name caddy-validation caddy:2.11.9-alpine
+          docker cp caddy-validation:/usr/bin/caddy /tmp/caddy
+          docker rm caddy-validation
+          chmod +x /tmp/caddy
+          python tools/verify_vm_config.py --caddy-executable /tmp/caddy
+      - name: Smoke-test production UI with read-only filesystem
+        run: |
+          docker run -d --name ui-smoke --read-only --tmpfs /tmp --tmpfs /app/.next/cache:uid=1000,gid=1000 --cap-drop ALL --security-opt no-new-privileges:true -p 127.0.0.1:3300:3000 thalaimurai-web:ci
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3300/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:3300/ > /dev/null
+          curl --fail --silent http://127.0.0.1:3300/manifest.webmanifest > /dev/null
+      - name: Stop smoke-test container
+        if: always()
+        run: docker rm -f ui-smoke 2>/dev/null || true

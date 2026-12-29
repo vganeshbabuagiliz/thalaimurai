@@ -93,9 +93,15 @@ it("keeps the original machine transcript separate and confirms correction befor
           : review,
   );
   render(<Contribute />);
-  const input = await screen.findByRole("textbox");
+  const input = await screen.findByRole("textbox", {
+    name: "Your reviewed transcript",
+  });
+  await waitFor(() =>
+    expect((input as HTMLTextAreaElement).value).toBe("Original text"),
+  );
   fireEvent.change(input, { target: { value: "Corrected text" } });
-  expect(screen.getByText("Original text")).toBeTruthy();
+  expect((input as HTMLTextAreaElement).value).toBe("Corrected text");
+  expect(screen.getByText("Original text", { selector: "p" })).toBeTruthy();
   const submit = screen.getByRole("button", {
     name: "Submit reviewed answer",
   }) as HTMLButtonElement;

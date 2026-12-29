@@ -37,8 +37,13 @@ def graph_name(museum_id):
 
 
 def connection(session):
+    preloaded = os.environ.get("AGE_PRELOADED", "0")
+    if preloaded not in ("0", "1"):
+        raise RuntimeError("AGE_PRELOADED must be 0 or 1")
     conn = session.connection().connection.driver_connection
-    conn.execute("LOAD 'age'")
+    # Azure Flexible Server preloads AGE and rejects explicit LOAD for its roles.
+    if preloaded == "0":
+        conn.execute("LOAD 'age'")
     conn.execute("SET LOCAL search_path=ag_catalog,public")
     conn.execute("SET LOCAL statement_timeout='10s'")
     return conn

@@ -8,7 +8,7 @@ Before official kickoff on Dec 25, 2026 IST, planning only unless organizers exp
 
 ## Development after kickoff
 - Implement P0 stories in dependency order; use exact story IDs in tasks and commit summaries. Do not start P1 while P0 is broken.
-- Approved architecture v1.0: mobile-first Next.js/TypeScript PWA, FastAPI, PostgreSQL with Apache AGE and pgvector provisioning when feasible, private Azure Blob Storage and managed OIDC. Semantic retrieval is deferred. Prefer minimal deployable components; no Redis/Celery initially. Preserve infrastructure approval boundaries in ARCHITECTURE.md.
+- Approved architecture v1.0: mobile-first Next.js/TypeScript PWA, FastAPI, PostgreSQL with Apache AGE and pgvector provisioning when feasible, private Azure Blob Storage and app-owned email OTP (ADR-12; legacy OIDC optional). Semantic retrieval is deferred. Prefer minimal deployable components; no Redis/Celery initially. Preserve infrastructure approval boundaries in ARCHITECTURE.md.
 - Keep model calls server-side, API keys in environment variables, and mock providers in tests. Distinguish real integration from mocks in demos.
 - Family data is private. Enforce museum membership on every resource; use expiring scoped invitation tokens and QR access that requires authorization. Consent before recording, allow review, revoke and delete. Avoid PII in logs, public repo and demo. No face identification, voice cloning or invented memories.
 - Preserve original audio, transcript and source references. Mark AI-generated summaries, unconfirmed facts and contradictions. Never collapse conflicting testimony into a fabricated certainty.

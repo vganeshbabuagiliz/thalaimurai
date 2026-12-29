@@ -18,6 +18,7 @@ import EvidencePanel from "./evidence-panel";
 import InvestigationPanel from "./investigation-panel";
 import StoryPanel from "./story-panel";
 import AccessPanel from "./access-panel";
+import EmailLogin from "./email-login";
 import { ApiError, request } from "../lib/api";
 
 type Museum = { id: string; title: string; role: string };
@@ -30,6 +31,7 @@ export type Person = {
 type Auth = {
   development_login: boolean;
   oidc_login: boolean;
+  email_login?: boolean;
   csrf_token: string;
   demo_enabled?: boolean;
 };
@@ -344,6 +346,8 @@ export default function MuseumApp() {
                   <p>Use synthetic objects in this development workspace.</p>
                 </details>
               </form>
+            ) : auth?.email_login ? (
+              <EmailLogin csrf={auth.csrf_token} next={exhibitId ? `${museumHref}&exhibit=${encodeURIComponent(exhibitId)}` : museumHref} />
             ) : auth?.oidc_login ? (
               <a className="button" href={`/api/v1/auth/login?next=${encodeURIComponent(exhibitId ? `${museumHref}&exhibit=${encodeURIComponent(exhibitId)}` : museumHref)}`}>
                 Continue to sign in

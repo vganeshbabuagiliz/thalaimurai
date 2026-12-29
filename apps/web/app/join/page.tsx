@@ -1,8 +1,9 @@
 "use client";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, request } from "../lib/api";
+import EmailLogin from "../components/email-login";
 
-type Auth = { csrf_token: string; development_login: boolean; oidc_login: boolean };
+type Auth = { csrf_token: string; development_login: boolean; oidc_login: boolean; email_login?: boolean };
 export default function Join() {
   const [auth, setAuth] = useState<Auth | null>(null);
   const [person, setPerson] = useState<{ display_name: string; csrf_token: string } | null>(null);
@@ -53,7 +54,7 @@ export default function Join() {
       <label>Username<input type="email" name="username" defaultValue="viewer@thalaimurai.local" required /></label>
       <label>Password<input type="password" name="password" defaultValue="thalaimurai-dev" required /></label>
       <button disabled={busy}>Sign in for development</button>
-    </form> : auth?.oidc_login ? <a className="button" href="/api/v1/auth/login">Sign in to accept invitation</a>
+    </form> : auth?.email_login ? <EmailLogin csrf={auth.csrf_token} /> : auth?.oidc_login ? <a className="button" href="/api/v1/auth/login">Sign in to accept invitation</a>
       : <p className="notice">Sign-in is unavailable. Please contact the curator.</p>)}
   </main>;
 }

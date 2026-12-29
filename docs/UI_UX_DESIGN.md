@@ -1,4 +1,6 @@
 # Thalaimurai — UI/UX Design & Screenflow Specification
+
+Design baseline approved 24 December 2026; historical planning notes below are not current implementation status. See [STATUS.md](STATUS.md) for deployed behavior and remaining acceptance.
 Version 1.0 | 24 December 2026 (IST) | Owner-approved UI/UX baseline
 Tagline: Every object has a story.
 Companion: Thalaimurai_Wireframes.pdf (static design-review boards; synthetic example, no application implementation).

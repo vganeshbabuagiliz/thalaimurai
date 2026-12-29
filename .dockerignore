@@ -1,0 +1,18 @@
+# API image context is the repository root. Send only production inputs.
+**
+!apps/
+!apps/api/
+!apps/api/Dockerfile
+!apps/api/requirements.lock.txt
+!apps/api/app/
+!apps/api/app/**
+!apps/api/migrations/
+!apps/api/migrations/**
+!apps/api/alembic.ini
+!apps/api/docker_entrypoint.py
+!tools/
+!tools/seed_demo.py
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*

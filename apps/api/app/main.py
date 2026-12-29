@@ -24,6 +24,7 @@ from .graph import register_graph_routes
 from .viewers import register_viewer_routes
 from .demo import configured as demo_configured, register_demo_routes
 from .sarvam import SarvamProvider
+from .email_auth import register_email_auth, smtp_send, enabled as email_enabled, can_create_museum, ISSUER as EMAIL_ISSUER
 from .models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum, User, ViewerInvitation, new_id
 from .media import AzureImageStore, CaptureBodyLimit, MAX_IMAGE_BYTES, MediaUnavailable, prepare_image
 
@@ -104,6 +105,9 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
     app.state.sessions = sessions
     app.state.image_store = image_store
     app.state.sarvam_provider = provider or SarvamProvider()
+    app.state.send_login_code = smtp_send
+    if email_enabled() and not all(os.environ.get(key) for key in ("SMTP_HOST", "SMTP_FROM", "SMTP_USERNAME", "SMTP_PASSWORD")):
+        raise RuntimeError("Configure SMTP settings before enabling email sign-in")
     app.state.process_jobs_once = lambda: process_one(app)
     app.add_middleware(CaptureBodyLimit)
     app.add_middleware(SessionMiddleware, secret_key=session_secret, session_cookie="thalaimurai_session", https_only=parsed.scheme == "https", same_site="lax", max_age=3600)
@@ -139,6 +143,8 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
             expires = expires.replace(tzinfo=timezone.utc)
         user = session.get(User, auth_session.user_id) if expires > datetime.now(timezone.utc) else None
         if not user or (user.issuer == "urn:thalaimurai:development" and not dev_auth):
+            raise HTTPException(401, "Sign in to access your private museum.")
+        if user.issuer == EMAIL_ISSUER and not email_enabled():
             raise HTTPException(401, "Sign in to access your private museum.")
         return user
 
@@ -187,7 +193,9 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
     def auth_options(request: Request):
         if "csrf" not in request.session:
             request.session["csrf"] = secrets.token_urlsafe(32)
-        return {"development_login": dev_auth, "oidc_login": bool(discovery), "csrf_token": request.session["csrf"], "demo_enabled": demo_configured()}
+        return {"development_login": dev_auth, "oidc_login": bool(discovery), "email_login": email_enabled(), "csrf_token": request.session["csrf"], "demo_enabled": demo_configured()}
+
+    register_email_auth(app, db, mutation, start_session, safe_auth_return, session_secret)
 
     @app.post("/api/v1/auth/dev", dependencies=[Depends(mutation)])
     def dev_login(request: Request, data: DevLoginInput, session: Session = Depends(db)):
@@ -261,6 +269,8 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
 
     @app.post("/api/v1/museums", status_code=201, dependencies=[Depends(mutation)])
     def create_museum(data: MuseumInput, user: User = Depends(actor), session: Session = Depends(db)):
+        if user.issuer == EMAIL_ISSUER and not can_create_museum(user.subject):
+            raise HTTPException(403, "This account cannot create a museum. Ask the owner for access.")
         # A public identity provider lets strangers sign in; a museum unlocks paid AI calls.
         if discovery and user.issuer != "urn:thalaimurai:development" and user.subject not in creators:
             raise HTTPException(403, "This account cannot create a museum. Ask the owner for access.")

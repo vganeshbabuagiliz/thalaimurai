@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 const developmentScript =
   process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 const config: NextConfig = {
+  output: "standalone",
   poweredByHeader: false,
   experimental: { proxyClientMaxBodySize: "26mb" },
   async rewrites() {

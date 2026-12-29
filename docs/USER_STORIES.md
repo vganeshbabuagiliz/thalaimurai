@@ -3,11 +3,15 @@ Version 0.1 | 23 December 2026 | Owner-approved 24 December 2026 | P0 mandatory,
 
 Each story has a stable ID. Acceptance criteria are testable. Implementation started 25 December 2026 under owner instruction. STATUS.md records current partial progress; no story is complete until all acceptance criteria pass.
 
-## Local implementation checkpoint — 28 December 2026
+## Implementation and verification
 
-TH-01–10 are implemented locally, with production identity and device/cloud release checks retained. Day 4 completed TH-11 native AGE traversal and interactive/accessible evidence views, TH-12 viewer enrollment/revocation and stable private QR, and TH-14 curator/receipt removal with story/graph/Blob propagation. TH-13 has responsive browser/PWA behavior; physical phone microphone/camera/install checks remain pending. See STATUS.md for exact automated, integration and browser evidence. Physical second-device HTTPS QR scanning, live OIDC/Azure, fluent Tamil review and full accessibility acceptance are still release gates. P0 acceptance is local development acceptance where specified; no P1 started and no product scope changed.
+P0 functionality is implemented and the app is deployed with email OTP, private Blob and native AGE. Implementation is distinct from acceptance: full hosted private-family and physical-device checks remain open in [STATUS.md](STATUS.md). No P1 work is claimed.
 
 ## Epic A — Museum and exhibits
+
+Owner-approved testing exception, 29 December: for a seven-day configured window, any verified email user may create their own private museum. After the deadline, creation returns to the curator allowlist; existing memberships continue. Authentication and cross-museum access controls remain mandatory. See `MUSEUM_OPEN_SIGNUP_UNTIL` in the email OTP runbook.
+
+Owner-approved TH-01/TH-12 identity update, 29 December: email OTP replaces the managed OIDC dependency for current deployment. Codes must be browser-bound, expiring, single-use and rate-limited; successful sign-in must rotate the session, preserve viewer enrollment and grant no automatic museum membership. Curator creation is restricted by verified-email allowlist. See ADR-12 and the deployment runbook.
 ### TH-01 [P0] Private museum
 As a curator, I want to create a private museum so my family can safely preserve memories.
 - Given authenticated curator, creating a museum shows its gallery and stable ID.
@@ -81,9 +85,20 @@ As a contributor, I want control over my story.
 ## Optional stories
 - TH-15 [P1] OCR supporting document with review and source reference.
 - TH-16 [P1] Translated story and synthetic narration clearly labeled; original retained.
-- TH-17 [P1] Additional regional language after validating support.
+- TH-17 [P1] Add Hindi, Telugu, Malayalam, Bengali and Kannada after the P0 checks are completed (owner-approved 28 December 2026); retain Tamil and English for seven contributor/interview languages total. Implementation has not started.
 - TH-18 [P1] Filterable family timeline and printable QR labels.
 - TH-19 [P1] Offline capture queue only with explicit privacy safeguards.
+
+### TH-17 — Approved language expansion, 28 December 2026
+
+As a contributor, I want to hear questions and contribute in Hindi, Telugu, Malayalam, Bengali or Kannada, alongside the existing Tamil and English options.
+
+- Start only after the remaining P0 checks pass, including hosted identity/storage/database, physical-device and Tamil/accessibility acceptance recorded in STATUS.md. Approval is for the subsequent TH-17 work, not to bypass these gates.
+- Validate the selected Sarvam models, locale codes and voices for each language before enabling it. Unsupported or unverified combinations must not be presented as working options.
+- Provide matching question text/audio, consent and interview instructions, transcript review, submission, removal and error/retry copy for each enabled language, with fluent copy review.
+- Preserve original recordings and machine-original/reviewed transcripts and their source language. Recheck invitation, consent, access and deletion behavior across languages.
+- Verify real prompt audio/transcription with synthetic or consented samples, automated provider-mocked regressions, script/font rendering and mobile recording/review behavior. Record evidence per language; additional options alone do not establish support.
+- This expands the contributor/interview flow. Translated published stories and their synthetic narration remain separate TH-16 work.
 
 ## Owner-approved demo release scope — 28 December 2026
 

@@ -28,7 +28,7 @@ Demonstrate the entire loop: object → questions → real relative contribution
 
 ## 5. P1 (only if P0 is complete)
 - Optional OCR/Document AI extraction for wedding invitations or letters (curator confirms).
-- Kannada/Hindi or other supported languages after Tamil/English verified.
+- TH-17 owner-approved 28 December 2026: add Hindi, Telugu, Malayalam, Bengali and Kannada to the existing Tamil/English contributor interview flow, only after the P0 checks are completed. Target seven languages total; implementation and per-language provider/copy validation are pending. Story translation/narration remains separate TH-16 scope.
 - Translation and narrated translated stories, visual family timeline, printed QR label template, lightweight offline queue, extra graph filtering.
 
 ## 6. Explicitly outside hackathon scope
@@ -47,8 +47,11 @@ The owner approved a credential-free **Try the demo** option because judges may 
 
 The showcase contains a generated lamp illustration, prewritten fictional accounts with an unresolved year, a scripted story and genuine native AGE evidence traversal. Optional audio consists of explicitly labelled synthetic readings of the fictional scripts; it is not recorded family testimony or evidence of live story generation. Guest browsing makes no model calls and permits no uploads, invitations, editing, approval or deletion. A signed 30-minute demo scope, default-off configuration, fixture/source validation and media integrity checks protect the boundary. Existing managed sign-in, memberships and authorized QR access remain mandatory for private family museums. Hands-on guest recording and a curator sandbox are not included in this approval.
 
-## 9. Provisional technical approach
-The approved architecture v1.0 supersedes the initial provisional approach: Next.js/TypeScript PWA, FastAPI, PostgreSQL with Apache AGE native graph and pgvector provisioning when feasible, private Azure Blob Storage, managed OIDC and same-origin HTTPS. Relational tables remain canonical for provenance and authorization; AGE projects source-linked claims. Semantic search/GraphRAG is deferred. No Redis/Celery in the initial release. See ARCHITECTURE.md for approved ADRs and infrastructure change boundaries.
+## 9. Approved technical approach
 
-## 10. Open decisions
-Confirm curator authentication approach, invite/viewer access flow, exact supported media limits and retention/deletion policy, demo language pair, hosting and deployment accounts; validate Sarvam API/credits. Owner sign-off on P0/P1 split. Confirm organizer pre-kickoff rules through Discord; until confirmed, don't implement application code.
+Owner update, 29 December (ADR-12): initial release sign-in uses app-owned email OTP with the existing ACS service/domain and dedicated SMTP credentials in Key Vault, replacing the managed OIDC/Auth0 requirement. Museum membership remains enforced separately; no automatic account linking is included. Owner additionally approved a seven-day testing window in which any verified email user may create a private museum. Creation returns to the curator allowlist after the configured deadline; existing memberships continue. This does not open other users' museums or bypass email verification.
+The approved architecture v1.0 supersedes the initial provisional approach: Next.js/TypeScript PWA, FastAPI, PostgreSQL with Apache AGE native graph and pgvector provisioning when feasible, private Azure Blob Storage, app-owned email OTP (ADR-12) and same-origin HTTPS. Relational tables remain canonical for provenance and authorization; AGE projects source-linked claims. Semantic search/GraphRAG is deferred. No Redis/Celery in the initial release. See ARCHITECTURE.md for approved ADRs and infrastructure change boundaries.
+
+## 10. Remaining acceptance
+
+Hosting, PostgreSQL/AGE, private Blob and email OTP are deployed. Full hosted private-family acceptance, physical-device recording/install/private QR, fluent Tamil review, accessibility, capacity and provider/backup retention review remain open. P1 language additions wait for P0 checks. Current evidence and testing-window deadline are in STATUS.md. Publication, merging and organizer submission require the owner's specific instructions; never fabricate dates or results.
