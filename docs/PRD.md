@@ -49,7 +49,7 @@ The showcase contains a generated lamp illustration, prewritten fictional accoun
 
 ## 9. Provisional technical approach
 
-Owner update, 29 December (ADR-12): initial release sign-in uses app-owned email OTP with the existing ACS service/domain and dedicated SMTP credentials in Key Vault, replacing the managed OIDC/Auth0 requirement. Museum membership and curator allowlisting remain enforced separately; no automatic account linking is included.
+Owner update, 29 December (ADR-12): initial release sign-in uses app-owned email OTP with the existing ACS service/domain and dedicated SMTP credentials in Key Vault, replacing the managed OIDC/Auth0 requirement. Museum membership remains enforced separately; no automatic account linking is included. Owner additionally approved a seven-day testing window in which any verified email user may create a private museum. Creation returns to the curator allowlist after the configured deadline; existing memberships continue. This does not open other users' museums or bypass email verification.
 The approved architecture v1.0 supersedes the initial provisional approach: Next.js/TypeScript PWA, FastAPI, PostgreSQL with Apache AGE native graph and pgvector provisioning when feasible, private Azure Blob Storage, managed OIDC and same-origin HTTPS. Relational tables remain canonical for provenance and authorization; AGE projects source-linked claims. Semantic search/GraphRAG is deferred. No Redis/Celery in the initial release. See ARCHITECTURE.md for approved ADRs and infrastructure change boundaries.
 
 ## 10. Open decisions

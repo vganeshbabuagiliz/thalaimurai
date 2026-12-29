@@ -24,7 +24,7 @@ from .graph import register_graph_routes
 from .viewers import register_viewer_routes
 from .demo import configured as demo_configured, register_demo_routes
 from .sarvam import SarvamProvider
-from .email_auth import register_email_auth, smtp_send, enabled as email_enabled, ISSUER as EMAIL_ISSUER
+from .email_auth import register_email_auth, smtp_send, enabled as email_enabled, can_create_museum, ISSUER as EMAIL_ISSUER
 from .models import CaptureRequest, Asset, AuthSession, Exhibit, Membership, Museum, User, ViewerInvitation, new_id
 from .media import AzureImageStore, CaptureBodyLimit, MAX_IMAGE_BYTES, MediaUnavailable, prepare_image
 
@@ -269,7 +269,7 @@ def create_app(database_url=None, session_secret=None, public_origin=None, image
 
     @app.post("/api/v1/museums", status_code=201, dependencies=[Depends(mutation)])
     def create_museum(data: MuseumInput, user: User = Depends(actor), session: Session = Depends(db)):
-        if user.issuer == EMAIL_ISSUER and user.subject not in {e.strip().lower() for e in os.environ.get("MUSEUM_CREATOR_EMAILS", "").split(",") if e.strip()}:
+        if user.issuer == EMAIL_ISSUER and not can_create_museum(user.subject):
             raise HTTPException(403, "This account cannot create a museum. Ask the owner for access.")
         # A public identity provider lets strangers sign in; a museum unlocks paid AI calls.
         if discovery and user.issuer != "urn:thalaimurai:development" and user.subject not in creators:

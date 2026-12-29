@@ -27,6 +27,7 @@ services:
       SMTP_HOST: smtp.azurecomm.net
       SMTP_FROM: thalaimurai@mail.feedback.agiliz.tech
       MUSEUM_CREATOR_EMAILS: ${MUSEUM_CREATOR_EMAILS:-}
+      MUSEUM_OPEN_SIGNUP_UNTIL: ${MUSEUM_OPEN_SIGNUP_UNTIL:-}
       PUBLIC_ORIGIN: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/vm/.env}
       KEY_VAULT_URL: ${KEY_VAULT_URL:?Set KEY_VAULT_URL in deploy/vm/.env}
       KEY_VAULT_SECRET_PREFIX: ${KEY_VAULT_SECRET_PREFIX:-thalaimurai}

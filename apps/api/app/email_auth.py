@@ -22,6 +22,17 @@ def enabled():
     return os.environ.get("EMAIL_OTP_ENABLED") == "1"
 
 
+def can_create_museum(email):
+    allowed = {e.strip().lower() for e in os.environ.get("MUSEUM_CREATOR_EMAILS", "").split(",") if e.strip()}
+    if email.lower() in allowed:
+        return True
+    try:
+        until = datetime.fromisoformat(os.environ.get("MUSEUM_OPEN_SIGNUP_UNTIL", "").replace("Z", "+00:00"))
+        return until.utcoffset() is not None and datetime.now(timezone.utc) < until
+    except (ValueError, TypeError):
+        return False
+
+
 def normalize_email(value):
     value = value.strip().lower()
     if len(value) > 254 or not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}", value):

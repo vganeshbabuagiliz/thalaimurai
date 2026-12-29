@@ -9,6 +9,8 @@ TH-01–10 are implemented locally, with production identity and device/cloud re
 
 ## Epic A — Museum and exhibits
 
+Owner-approved testing exception, 29 December: for a seven-day configured window, any verified email user may create their own private museum. After the deadline, creation returns to the curator allowlist; existing memberships continue. Authentication and cross-museum access controls remain mandatory. See `MUSEUM_OPEN_SIGNUP_UNTIL` in the email OTP runbook.
+
 Owner-approved TH-01/TH-12 identity update, 29 December: email OTP replaces the managed OIDC dependency for current deployment. Codes must be browser-bound, expiring, single-use and rate-limited; successful sign-in must rotate the session, preserve viewer enrollment and grant no automatic museum membership. Curator creation is restricted by verified-email allowlist. See ADR-12 and the deployment runbook.
 ### TH-01 [P0] Private museum
 As a curator, I want to create a private museum so my family can safely preserve memories.

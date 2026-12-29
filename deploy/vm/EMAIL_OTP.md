@@ -28,7 +28,11 @@ OIDC_DISCOVERY_URL=
 OIDC_CLIENT_ID=
 ```
 
-`MUSEUM_CREATOR_EMAILS` is a comma-separated, case-insensitive allowlist for museum creation. Empty means nobody may create a museum. Verified users otherwise receive no membership automatically; viewers still need an explicit invitation and acceptance. Contributors still use their scoped accountless interviews.
+`MUSEUM_CREATOR_EMAILS` is a comma-separated, case-insensitive allowlist for museum creation. With no active testing window, empty means nobody may create a museum. Verified users otherwise receive no membership automatically; viewers still need an explicit invitation and acceptance. Contributors still use their scoped accountless interviews.
+
+Owner-approved testing exception, 29 December: `MUSEUM_OPEN_SIGNUP_UNTIL` accepts a timezone-aware ISO timestamp (prefer UTC with `Z`). Until that instant, any user who completes email OTP can create a private museum. Empty, malformed, timezone-less and expired values deny this exception. Allowlisted creators continue to work after expiry. Existing memberships and museums are retained; the window controls new museum creation only. OIDC creator rules, email verification, CSRF, private resource authorization and invitations are unchanged.
+
+The live testing window is seven days from deployment, as requested by the owner. Both owner addresses remain on the private operational allowlist for creation after expiry. To close testing early, clear `MUSEUM_OPEN_SIGNUP_UNTIL` in the VM `.env` and recreate the API with Compose; `restart` alone does not reload environment settings. To extend testing, set a new explicit UTC deadline and recreate the API. Expiry itself is checked on each creation request and needs no restart.
 
 Compose supplies the SMTP host/sender and the API bootstrap fetches its two credentials from Key Vault. No SMTP password belongs in the web image, build arguments or host Compose file. The existing uploader supports SMTP_USERNAME/SMTP_PASSWORD entries if the operator later rotates them through a private file. Ordinary local development keeps EMAIL_OTP_ENABLED=0 unless valid SMTP settings are supplied; tests always mock delivery.
 

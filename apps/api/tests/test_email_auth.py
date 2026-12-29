@@ -99,6 +99,33 @@ def test_creator_allowlist_and_session_revocation(setup,monkeypatch):
     c.cookies.set('thalaimurai_session',cookie)
     assert c.get('/api/v1/me').status_code==401
 
+
+@pytest.mark.parametrize('window', ['', 'invalid', '2099-01-01T00:00:00', '2000-01-01T00:00:00Z'])
+def test_open_signup_invalid_or_expired_denies_creation(setup, monkeypatch, window):
+    _, c, h, sent = setup
+    monkeypatch.setenv('MUSEUM_CREATOR_EMAILS', '')
+    monkeypatch.setenv('MUSEUM_OPEN_SIGNUP_UNTIL', window)
+    start(c, h); verify(c, h, sent[-1][1])
+    headers = {**h, 'X-CSRF-Token': c.get('/api/v1/auth/options').json()['csrf_token']}
+    assert c.post('/api/v1/museums', headers=headers, json={'title': 'Test'}).status_code == 403
+
+
+def test_open_signup_requires_login_expires_and_preserves_membership(setup, monkeypatch):
+    _, c, h, sent = setup
+    monkeypatch.setenv('MUSEUM_CREATOR_EMAILS', '')
+    monkeypatch.setenv('MUSEUM_OPEN_SIGNUP_UNTIL', (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat())
+    assert c.post('/api/v1/museums', headers=h, json={'title': 'Test'}).status_code == 401
+    start(c, h); verify(c, h, sent[-1][1])
+    headers = {**h, 'X-CSRF-Token': c.get('/api/v1/auth/options').json()['csrf_token']}
+    created = c.post('/api/v1/museums', headers=headers, json={'title': 'Test'})
+    assert created.status_code == 201
+    museum_id = created.json()['id']
+    monkeypatch.setenv('MUSEUM_OPEN_SIGNUP_UNTIL', '2000-01-01T00:00:00Z')
+    assert c.post('/api/v1/museums', headers=headers, json={'title': 'Another'}).status_code == 403
+    assert c.get(f'/api/v1/museums/{museum_id}/exhibits').status_code == 200
+    monkeypatch.setenv('MUSEUM_CREATOR_EMAILS', 'curator@example.test')
+    assert c.post('/api/v1/museums', headers=headers, json={'title': 'Allowed after expiry'}).status_code == 201
+
 def test_disabled_provider_rejects_old_email_sessions(setup,monkeypatch):
     _,c,h,sent=setup
     start(c,h);verify(c,h,sent[-1][1])
