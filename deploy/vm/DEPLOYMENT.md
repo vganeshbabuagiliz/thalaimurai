@@ -12,7 +12,7 @@ Owner authorized creating the selected VM and deploying/testing the application.
 | DNS | `thalaimurai.agiliztech.ai`, A record in the existing Azure DNS zone |
 | Inbound access | TCP 80/443 only; administration through Azure Run Command |
 | Container runtime | Docker 29.10.2, Compose 5.8.1; 2 GiB swap |
-| Release | Committed source `67f410e`, built on the VM in `/opt/thalaimurai/releases/67f410e` |
+| Release | API/Compose `c55f196f9f33`; existing UI image retained; active path `/opt/thalaimurai/current` |
 | Key Vault | `kv-thalaimurai-prod`; VM system identity has vault-scoped Secrets User |
 | Deployment artifacts | Private `deployment-staging` container on `stthalaimuraiprod5697`; VM reader scoped to that container |
 
@@ -72,9 +72,35 @@ separate authorization.
 - Ignored local deployment inputs/scripts: `.local/deployment/`; SSH key is local only,
   and SSH is not exposed by the VM network rules.
 - VM build log: `/var/log/thalaimurai-build.log`.
-- VM runtime configuration: `/opt/thalaimurai/releases/67f410e/deploy/vm/.env`.
+- VM runtime configuration: `/opt/thalaimurai/current/deploy/vm/.env`.
 - For a future administrator handoff, generate a fresh VM-only transfer key. The
   completed deployment's temporary key has been removed; its ciphertext is not reusable.
 
 Do not push a new release merely to publish operational status. No repository push
 or hackathon submission was authorized by this deployment request.
+
+## Seven-day verified-email testing window — 29 December 2026
+
+Owner approved adding the second owner account and allowing any email-verified tester
+to create a private museum for a week. Both owner addresses remain in the private
+operational allowlist. Deployed API/Compose release `c55f196f9f33`; application image
+`thalaimurai-api:c55f196f9f33`, existing UI image retained. No database migration needed.
+
+`MUSEUM_OPEN_SIGNUP_UNTIL=2027-01-05T14:00:23Z` expires at **5 January 2027,
+19:30:23 IST**. Requests check expiry directly; no scheduled restart is needed.
+After expiry, only allowlisted creators can create more museums. Existing users keep
+access to museums they created or were invited to. Sign-in, OTP limits, CSRF and
+museum membership remain mandatory throughout the testing period.
+
+API regression suite: **177 passed**, one upstream Starlette/AnyIO deprecation
+warning. Healthy API/UI and live HTTPS/demo/AGE/media checks passed after deployment.
+To disable testing early, clear the deadline in the current VM environment file and
+run `docker compose --env-file deploy/vm/.env up -d --no-build` from
+`/opt/thalaimurai/current`. Do not run an older release's scripts to change current
+configuration. No new OTP emails were sent for this update.
+
+Deployed-container integration with the real PostgreSQL database verified that a
+non-allowlisted synthetic user could create a museum and a second synthetic user
+was denied access to it. OTP delivery was stubbed only for these disposable test
+addresses; this does not claim an additional real-mailbox test. All synthetic users,
+museum, memberships and challenges were cleaned up.

@@ -2,6 +2,12 @@
 As of 29 Dec 2026 (IST) | Phase: Azure deployment live; hosted smoke checks passed, full device/P0 acceptance pending
 Owner: Ganesh Babu V
 
+## TH-01 seven-day verified-email testing window — 29 December 2026
+
+Owner authorized a second creator account and temporary open museum creation for a week. Preserved both owner accounts in the private allowlist; deployed API/Compose `c55f196f9f33` with `MUSEUM_OPEN_SIGNUP_UNTIL=2027-01-05T14:00:23Z` (5 January, 19:30:23 IST). Any user who completes email OTP can create a private museum until that deadline. After expiry, the allowlist resumes; existing memberships continue. Email verification, CSRF and cross-family controls are unchanged. Missing/malformed/timezone-less/expired deadlines deny the exception. No database migration or new email was needed.
+
+Verification: **177 API tests passed**; hosted API/UI healthy and HTTPS/demo/AGE/media/access-boundary checks passed after deployment. Deployed-container/real-PostgreSQL integration passed non-allowlisted museum creation and second-user denial using synthetic identities and stubbed email delivery; temporary records cleaned. Scope recorded in PRD/USER_STORIES and the email OTP/deployment runbooks. No push/submission performed.
+
 ## TH-01 / TH-11 / TH-13 Azure VM deployment checkpoint — 29 December 2026
 
 Owner authorized creating the selected VM and deploying/testing the app. Created `vm-thalaimurai-prod-ci` (D2als_v6, Ubuntu 24.04, 64 GiB Standard SSD, Central India/MCPP), static IP `20.204.83.250`, web-only inbound rules and DNS `thalaimurai.agiliztech.ai`. Installed Docker/Compose and built both committed-source Linux images successfully. Scoped VM managed identity to Key Vault secret reads and private deployment-artifact reads. Populated required app secrets without placing values in source or image builds.
