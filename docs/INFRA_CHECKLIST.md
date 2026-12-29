@@ -1,5 +1,7 @@
 # Thalaimurai — Pending infrastructure handoff
 
+29 December Blob update: `stthalaimuraitest5697` and `stthalaimuraiprod5697` now exist in MCPP/Central India, each with private `thalaimurai-private`. Anonymous access is disabled and live anonymous requests were rejected. See [storage handoff](../deploy/vm/BLOB_STORAGE.md); credential installation and authenticated app verification remain pending.
+
 As of 28 December 2026. Owner will work on infrastructure. This checklist is based on the current repository, architecture and configuration code; it does not establish whether resources already exist in Azure. Local PostgreSQL/AGE, Azurite and development sign-in have been exercised. Hosted HTTPS, live Azure and managed OIDC acceptance remain open.
 
 Owner selected **D2als_v6** later on 28 December and authorized Docker UI/API plus Key Vault preparation. Packaging and startup integration are now implemented; see the [VM runbook](../deploy/vm/README.md). Separate test/production Blob accounts and a subdomain under `agiliztech.ai` remain the intended setup. PostgreSQL is pending the owner's check. [VM_HOSTING_PROPOSAL.md](VM_HOSTING_PROPOSAL.md) retains the earlier pricing/quota comparison; its D2as recommendation was superseded by the owner's D2als choice. No resource creation or deployment is authorized by this preparation.

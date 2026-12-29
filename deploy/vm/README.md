@@ -26,6 +26,8 @@ Docker containers share the VM trust boundary; managed identity is not a per-con
 
 ## Key Vault secret contract
 
+Separate cloud test/production storage accounts and private containers are now provisioned; names, verification and credential handoff are recorded in [BLOB_STORAGE.md](BLOB_STORAGE.md). Authenticated application checks remain pending.
+
 Azure PostgreSQL Flexible Server uses `AGE_PRELOADED=1` in the deployment configuration. Graph sessions skip `LOAD 'age'` while retaining transaction-local search path and query timeout. Local/self-hosted installations retain the default `AGE_PRELOADED=0` connection loading. Set 0 explicitly only for a host that requires session loading; there is no automatic retry/fallback to LOAD after an Azure failure.
 
 Azure PostgreSQL Flexible Server uses `AGE_PRELOADED=1` in the deployment configuration. Graph sessions skip `LOAD 'age'` while retaining transaction-local search path and query timeout. Local/self-hosted installations retain the default `AGE_PRELOADED=0` connection loading. Set 0 explicitly only for a host that requires session loading; there is no automatic retry/fallback to LOAD after an Azure failure.
