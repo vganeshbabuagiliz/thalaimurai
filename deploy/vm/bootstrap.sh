@@ -27,13 +27,6 @@ if ! swapon --show | grep -q .; then
     swapon /swapfile
     printf '/swapfile none swap sw 0 0\n' >>/etc/fstab
 fi
-install -d -m 0700 /opt/thalaimurai /run/thalaimurai-provision
-if [ ! -f /run/thalaimurai-provision/transfer.key ]; then
-    umask 077
-    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out /run/thalaimurai-provision/transfer.key 2>/dev/null
-fi
+install -d -m 0700 /opt/thalaimurai
 docker --version
 docker compose version
-echo TRANSFER_PUBLIC_KEY_BEGIN
-openssl pkey -in /run/thalaimurai-provision/transfer.key -pubout 2>/dev/null
-echo TRANSFER_PUBLIC_KEY_END

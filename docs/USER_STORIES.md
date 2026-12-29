@@ -3,9 +3,9 @@ Version 0.1 | 23 December 2026 | Owner-approved 24 December 2026 | P0 mandatory,
 
 Each story has a stable ID. Acceptance criteria are testable. Implementation started 25 December 2026 under owner instruction. STATUS.md records current partial progress; no story is complete until all acceptance criteria pass.
 
-## Local implementation checkpoint — 28 December 2026
+## Implementation and verification
 
-TH-01–10 are implemented locally, with production identity and device/cloud release checks retained. Day 4 completed TH-11 native AGE traversal and interactive/accessible evidence views, TH-12 viewer enrollment/revocation and stable private QR, and TH-14 curator/receipt removal with story/graph/Blob propagation. TH-13 has responsive browser/PWA behavior; physical phone microphone/camera/install checks remain pending. See STATUS.md for exact automated, integration and browser evidence. Physical second-device HTTPS QR scanning, live OIDC/Azure, fluent Tamil review and full accessibility acceptance are still release gates. P0 acceptance is local development acceptance where specified; no P1 started and no product scope changed.
+P0 functionality is implemented and the app is deployed with email OTP, private Blob and native AGE. Implementation is distinct from acceptance: full hosted private-family and physical-device checks remain open in [STATUS.md](STATUS.md). No P1 work is claimed.
 
 ## Epic A — Museum and exhibits
 

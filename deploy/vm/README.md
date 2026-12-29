@@ -1,124 +1,103 @@
-# Docker deployment on the approved D2als_v6 VM
+# Docker VM deployment
 
-Owner selected `Standard_D2als_v6` (2 vCPU / 4 GiB RAM) on 28 December 2026. This setup prepares UI/API containers, same-origin HTTPS and Key Vault startup integration. The app is live with Azure PostgreSQL and email OTP. See [DEPLOYMENT.md](DEPLOYMENT.md) for resources and hosted verification. These Compose files do not provision Azure resources themselves.
+The live app is [thalaimurai.agiliztech.ai](https://thalaimurai.agiliztech.ai). This runbook describes the repository's production packaging and maintenance; private resource identifiers and credentials stay in operator configuration. Current acceptance evidence is in [STATUS.md](../../docs/STATUS.md).
 
-## Layout
+## Runtime
 
-- `compose.yaml` in the repository root runs `api`, `web` and `proxy`. API/UI ports are not published; only the Caddy proxy exposes TCP 80/443. No PostgreSQL container or automatic database migration is included.
-- UI: production Next.js standalone image, Node 22, non-root user. `API_ORIGIN=http://api:8000` is baked into server rewrites during the build. The UI receives no application keys and has only an internal Compose network.
-- API: Python 3.12 with a non-root user. Its entrypoint retrieves secrets from Key Vault using managed identity, then executes Uvicorn with one worker. The existing PostgreSQL-backed background worker stays inside that process.
-- Proxy: Caddy 2.11.9, automatic HTTPS, `/api/*` forwarded without stripping `/api`, 26 MiB ingress body limit, no request access log and redacted request/response-header fields on error logs. Certificate/config volumes persist across container recreation.
-- API/UI root filesystems are read-only. Bounded tmpfs mounts permit audio normalization and Next cache/temp writes. Defaults cap API at 2 GiB, UI at 768 MiB and proxy at 192 MiB, leaving about 1 GiB for Linux/Docker. These are initial limits, not a successful concurrency/load-test claim.
+- Ubuntu 24.04 x86-64 on the owner-approved Azure D2als_v6 (2 vCPU / 4 GiB); Docker Engine/Compose; persistent disk and Docker enabled on boot. `bootstrap.sh` installs the runtime on a new dedicated VM; it does not provision Azure resources or the database.
+- `compose.yaml` runs FastAPI, Next.js standalone and Caddy. Only TCP 80/443 is public. Keep SSH/API/UI ports private; use the authorized management route.
+- Static public IP, DNS A record and Caddy-managed HTTPS for `PUBLIC_HOST`. The proxy preserves `/api/*` paths, limits request bodies and disables access logging. Certificate volumes persist.
+- External PostgreSQL with a dedicated application database/runtime login and Apache AGE. No database container or automatic migrations. Azure preloads AGE, so `AGE_PRELOADED=1`; local/self-hosted installations may require 0.
+- Private production/test Blob accounts and private containers. Runtime uses a connection string fetched from Key Vault. Keep anonymous account access disabled.
+- A system-assigned VM identity with vault-scoped **Key Vault Secrets User**; API container access to metadata/Key Vault must work. The UI has no outbound network/cloud credentials. Use a separate role for provisioning.
+- Dedicated SMTP login with a verified sender/domain, STARTTLS on port 587. Current deployment uses Azure Communication Services Email; no Auth0 dependency.
 
-The deployment is one VM, with host failure/maintenance downtime. Build images on a development machine or CI rather than during production use of the 4 GiB VM.
+The API also needs outbound PostgreSQL, Blob, SMTP and Sarvam connectivity; Caddy needs ACME/DNS. Containers share the VM trust boundary. Default API/UI/proxy limits are 2 GiB/768 MiB/192 MiB; a single VM has downtime and requires workload validation.
 
-## Prerequisites and pending infrastructure
+## Configuration and secret contract
 
-1. Linux x86-64 VM, Docker Engine and Compose plugin; persistent OS disk and outbound access. Enable the Docker daemon on boot so the configured `unless-stopped` restart policies can restore services after a VM restart. Runtime needs PostgreSQL, Azure identity metadata, Key Vault, Blob, Sarvam and the OIDC provider. The proxy needs ACME and DNS connectivity. The UI does not need direct external access.
-2. The VM system-assigned managed identity enabled, or a selected user-assigned identity attached to it. Grant that identity `Key Vault Secrets User` (or equivalent narrowly scoped secret-read permissions) on the application's production vault. The person provisioning roles needs separate permission to assign them; read access to the subscription does not establish that permission.
-3. Key Vault network rules permitting the API's chosen route and managed identity metadata reachable from its container. Production bootstrap uses only `ManagedIdentityCredential`, with no Azure CLI, service-principal environment or developer-identity fallback. Azure public-cloud `https://<name>.vault.azure.net` endpoints are supported by this entrypoint.
-4. Separate private production/test Blob accounts as agreed. Pre-create the production container; the app checks its privacy and will not create it. Store the production connection string in the production vault. Local test credentials remain separate in the existing local setup.
-5. Confirm the public hostname (example `thalaimurai.agiliztech.ai`), DNS pointing to the static VM IP and inbound TCP 80/443 for HTTPS issuance/renewal and application access. Keep API/UI ports unexposed. Administration/network policy is configured separately.
-6. Azure PostgreSQL Flexible Server `stepout2play-db`, dedicated `thalaimurai_db`, native AGE preloaded. Migration 0009 and runtime-role traversal passed. Future schema changes must target only this database; shared-server changes retain the architecture approval boundaries.
-7. App-owned email OTP is configured (ADR-12); hosted delivery, sign-in and sign-out passed. OIDC is optional legacy configuration. Full private-family/device acceptance remains open.
+Copy `deploy/vm/.env.example` to ignored `deploy/vm/.env`. Set the hostname, vault URL, versioned image references, private container and creator controls. Never put secrets in Compose, build arguments, the UI or tracked templates.
 
-Docker containers share the VM trust boundary; managed identity is not a per-container identity system. The UI's internal-only network and lack of credentials reduce exposure, but trusted VM administration and images remain necessary. Secrets loaded by the API are kept in the process environment, not written to the host `.env`, image layers or build arguments. Do not enable SDK HTTP/debug or request access logging.
+Default Key Vault prefix: `thalaimurai`.
 
-## Key Vault secret contract
-
-Current authentication is app-owned email OTP, not Auth0 (ADR-12). The dedicated SMTP credentials are already in Key Vault. Read [EMAIL_OTP.md](EMAIL_OTP.md) for migration 0009, curator email allowlist, SMTP identity and end-to-end acceptance; earlier OIDC instructions below apply only to the retained optional legacy mode.
-
-Separate cloud test/production storage accounts and private containers are now provisioned; names, verification and credential handoff are recorded in [BLOB_STORAGE.md](BLOB_STORAGE.md). Hosted private production Blob checks passed; see the deployment record.
-
-Azure PostgreSQL Flexible Server uses `AGE_PRELOADED=1` in the deployment configuration. Graph sessions skip `LOAD 'age'` while retaining transaction-local search path and query timeout. Local/self-hosted installations retain the default `AGE_PRELOADED=0` connection loading. Set 0 explicitly only for a host that requires session loading; there is no automatic retry/fallback to LOAD after an Azure failure.
-
-The production vault was created on 29 December 2026: `kv-thalaimurai-prod` in `rg-thalaimurai-prod-ci`, Central India/MCPP. The blank ignored `.env.kv`, repeatable uploader commands and exact provisioning record are in [KEY_VAULT.md](KEY_VAULT.md). The six required email-OTP app secrets are populated; VM identity and PostgreSQL runtime access passed. Use the uploader for later authorized secret updates.
-
-Default prefix is `thalaimurai`, configurable through `KEY_VAULT_SECRET_PREFIX`:
-
-| Secret name | API variable | Value |
+| Vault suffix | API variable | Purpose |
 |---|---|---|
-| `thalaimurai-database-url` | `DATABASE_URL` | Confirmed external `postgresql+psycopg://.../thalaimurai_db` with required TLS/credentials. Dedicated runtime login configured and verified. |
-| `thalaimurai-session-secret` | `SESSION_SECRET` | Stable random secret of at least 32 characters; keep it consistent across restarts. |
-| `thalaimurai-storage-connection-string` | `AZURE_STORAGE_CONNECTION_STRING` | Production private Blob credential/configuration. |
-| `thalaimurai-sarvam-api-key` | `SARVAM_API_KEY` | Server-side Sarvam key. |
-| `thalaimurai-smtp-username` | `SMTP_USERNAME` | Dedicated application SMTP login. |
-| `thalaimurai-smtp-password` | `SMTP_PASSWORD` | Dedicated SMTP credential. |
-| `thalaimurai-oidc-client-secret` | `OIDC_CLIENT_SECRET` | Required only when OIDC discovery URL and client ID are configured. |
+| `database-url` | `DATABASE_URL` | `postgresql+psycopg://.../<dedicated-db>?sslmode=require` runtime credential |
+| `session-secret` | `SESSION_SECRET` | Stable random value, at least 32 characters |
+| `storage-connection-string` | `AZURE_STORAGE_CONNECTION_STRING` | Production private Blob configuration |
+| `sarvam-api-key` | `SARVAM_API_KEY` | Server-side provider credential |
+| `smtp-username` | `SMTP_USERNAME` | Dedicated application SMTP login |
+| `smtp-password` | `SMTP_PASSWORD` | Dedicated SMTP credential |
+| `oidc-client-secret` | `OIDC_CLIENT_SECRET` | Only when optional legacy OIDC is configured |
 
-Create the four core secrets plus SMTP username/password before email-OTP startup. Missing, unreadable, blank, disabled, expired or not-yet-valid secrets block startup. Existing environment secret values are not fallbacks; all lookups and validation must succeed before any values are applied or the application/maintenance command executes. Startup failure emits a fixed safe code, without provider exception text or values. The existing local `uvicorn app.main:create_app --factory` flow does not run this Docker-only bootstrap.
+The Docker entrypoint loads these through `ManagedIdentityCredential` before running the API or an operator command. Required missing/invalid/disabled/expired secrets fail closed; environment values are not fallbacks. Secret values are not printed. SDK HTTP/debug logging and request access logs must remain disabled. New vault versions are loaded on a fresh API process, so force-recreate the API after rotating a secret.
 
-For user-assigned identity, set `AZURE_CLIENT_ID` to its client ID; empty selects the VM's system-assigned identity. Grant only production vault access needed by this deployment. The current Blob adapter still uses the fetched connection string; direct Blob managed-identity authentication is not implemented.
+Copy the blank `keyvault-secrets.example` to `.env.kv` at the repository root. Fill it privately; this file is ignored. PowerShell 7.2+ and an Azure CLI login with appropriate vault permissions are required:
 
-## Prepare non-secret configuration
-
-From the repository root on Linux:
-
-```bash
-cp deploy/vm/.env.example deploy/vm/.env
+```powershell
+pwsh -File tools/sync-keyvault-secrets.ps1 -VaultName <vault-name> -SubscriptionId <subscription-id> -EnvFile .env.kv -CheckOnly
+pwsh -File tools/sync-keyvault-secrets.ps1 -VaultName <vault-name> -SubscriptionId <subscription-id> -EnvFile .env.kv
 ```
 
-Edit `deploy/vm/.env` with the real vault URL, confirmed `PUBLIC_HOST`, image references, production container and optional OIDC settings. This file is ignored by Git. It contains no database/storage/Sarvam/session secrets. `PUBLIC_ORIGIN` is derived as `https://<PUBLIC_HOST>` so UI, API cookies and callbacks share an origin. The example hostname is not proof of an existing DNS record.
+The uploader validates literal KEY=VALUE entries, skips blanks, adds new secrets, changes values only when needed and never deletes omitted entries. It does not create the vault or grant access. Run it again whenever values change; protect the filled file and backups.
 
-OIDC requires both `OIDC_DISCOVERY_URL` and `OIDC_CLIENT_ID`, plus the vault client secret. Register the exact callback `https://<PUBLIC_HOST>/api/v1/auth/callback`. Set approved creator `sub` values in `MUSEUM_CREATOR_SUBJECTS`; empty permits no museum creation. Production Compose fixes `APP_ENV=production`, `DEV_AUTH_ENABLED=0` and `AGE_ENABLED=1`.
+## Database provisioning
 
-## Build and validate images
+Confirm PostgreSQL/AGE compatibility and the existing shared-server configuration before any change. Preserve every existing extension/preloaded library, obtain maintenance approval for a restart and install AGE **only in the dedicated database**. Use an administrator securely for provisioning, never as the application runtime identity. Azure Flexible Server preloads AGE; do not issue `LOAD 'age'` there.
 
-Image builds do not contact Key Vault or require database/provider secrets. On a development/CI machine with Docker:
-
-```bash
-docker compose --env-file deploy/vm/.env.example config --quiet
-docker compose --env-file deploy/vm/.env.example build api web
+```sql
+-- Connected to the dedicated application database only.
+CREATE EXTENSION IF NOT EXISTS age;
 ```
 
-API build context is the repository root; the root `.dockerignore` and explicit Dockerfile COPY inputs exclude local `.env`, databases, media, dependencies and Git history. Web has a separate allowlisted context under `apps/web`. Use versioned application image references in the chosen registry for deployment/rollback, and arrange VM pull access separately. The repository's `test.yml` now builds both Linux images, checks dependency imports/non-root execution, validates the proxy and smoke-tests the read-only UI; this CI job must actually run before claiming image verification.
+Run migrations through head (**0009**) using the approved migration identity, then grant the separate runtime login the necessary public-schema data/sequence permissions and AGE schema/graph privileges. The runtime needs CONNECT/CREATE on its database for graph schemas, not server administrator powers. Do not migrate other databases. Verify real graph creation/traversal and rollback as the runtime user. See `app/graph.py` for the connection contract.
 
-Optional reusable configuration/proxy verification, with native Caddy installed:
+For Azure, a normal `docker compose run api ...` reads the runtime URL from Key Vault; migrations that need an administrator must receive a separate controlled provisioning credential. Do not put a shared administrator password in the vault runtime URL, shell history, command arguments or source archive.
 
-```bash
-python tools/verify_vm_config.py --caddy-executable /path/to/caddy
-```
+## Build, start and update
 
-It uses real Compose rendering and loopback-only synthetic HTTP upstreams. It checks internal service ports, host-secret exclusion, API path/cookie/range forwarding, upload rejection and request-data redaction on a failed upstream. It makes no Azure/model calls or certificate requests. `--compose-executable` accepts a standalone Compose binary if needed.
-
-## After PostgreSQL is confirmed
-
-First confirm the target database, native AGE and restricted runtime grants. Then run migrations explicitly with the approved provisioning identity. The following command works **only when the vault/identity supplies a DB role authorized for migrations**:
+From the repository/release root on Linux, with the ignored non-secret Compose environment ready:
 
 ```bash
-docker compose --env-file deploy/vm/.env run --rm --no-deps api python -m alembic upgrade head
-```
-
-Do not grant the long-running API administrator rights to make that command pass. If migration credentials differ (recommended), use a separately scoped maintenance vault/prefix/identity or an approved DBA migration procedure. The bootstrap's required secret contract also applies to maintenance commands; it does not bypass Key Vault. Never install extensions or change shared-server settings as an automatic container startup step.
-
-After migrations and real database/storage/AGE checks, optionally provision the fixed fictional guest fixture:
-
-```bash
-docker compose --env-file deploy/vm/.env run --rm --no-deps api python /app/tools/seed_demo.py
-```
-
-Add `--with-audio` only for the explicitly synthetic voice samples; initial provisioning makes two real Bulbul calls. Set `DEMO_ENABLED=1` only after validated provisioning. Guest browsing itself makes no model calls.
-
-Start the prepared deployment on the VM after identity, network, DNS and dependency acceptance:
-
-```bash
-docker compose --env-file deploy/vm/.env pull
+docker compose --env-file deploy/vm/.env config --quiet
+docker compose --env-file deploy/vm/.env build
+# After controlled database provisioning/migration:
 docker compose --env-file deploy/vm/.env up -d --no-build
 docker compose --env-file deploy/vm/.env ps
 ```
 
-`pull` assumes the configured API/UI images have been made available in the chosen registry. Do not run these public-hosting steps until the remaining infrastructure is ready. Caddy obtains a certificate when the real hostname becomes reachable; its persisted data volume must survive image updates.
+Build/pin versioned images before updating the live release. The initial deployment built on the dedicated VM; prefer CI or a separate build host for subsequent releases to avoid contention on the 4 GiB VM. The `.dockerignore` files restrict production inputs and exclude private environments. Preserve the previous image and non-secret configuration for rollback.
 
-## Verification, restart and rollback
+The deployed VM uses `/opt/thalaimurai/current` as its active-release symlink; its `.env` and private operator deployment scripts are not tracked. Future releases must copy the active environment, preserve creator settings and the testing deadline, and point the symlink to the new release only after successful startup. Do not run obsolete release scripts to change current settings. Database migrations may need a separate rollback plan; reverting an image does not reverse a schema migration.
 
-- `/api/health` is **liveness only**, not database/AGE/Blob/worker readiness. Compose ordering prevents the proxy from starting before the app processes respond, but does not close dependency acceptance gates. Verify real hosted login/invitations, private media, native AGE, worker processing, cleanup/restart recovery and cross-family denial separately, with synthetic/consented data.
-- Recheck phone recording/camera/install, authorized second-device QR, Tamil copy and accessibility. Do not start TH-17 language implementation before the P0 checks pass.
-- API fetches current vault secret versions at every process start. For secret-value rotation, restart the API (`docker compose --env-file deploy/vm/.env restart api`). Coordinate `SESSION_SECRET` rotation: signed sessions and token hashes depend on it, so rotating it affects existing access/removal links.
-- For non-secret Compose setting changes or image updates, use `up -d --no-build --force-recreate` after selecting/pulling the desired version; `restart` alone does not re-read Compose environment settings. Roll back by selecting/pulling the previous image references and recreating containers. Never automatically downgrade database migrations.
-- Review safe worker/cleanup failure codes and operator intervention records. Container log files rotate at 10 MiB × 3 per service; backup/retention, disk capacity and alert ownership still need live configuration. Avoid concurrent large photo processing until the 4 GiB host limits have been exercised.
+After a secret rotation, force a new API process:
 
-## Validation evidence for this preparation
+```bash
+docker compose --env-file deploy/vm/.env up -d --no-build --force-recreate api
+```
 
-On 28 December: API regression 156 passed (42 focused Key Vault bootstrap tests), web 36 passed, TypeScript and optimized standalone build passed; standalone `/` and manifest served successfully with privacy headers. Linux CPython 3.12 x86-64 wheel resolution and dependency consistency passed. Official standalone Compose 5.8.1 and Caddy 2.11.9 validated configuration; actual loopback proxy route/cookie/range/upload/error-log tests passed. No Docker engine is installed on the preparation machine, so container builds/runs and the new CI job are **not yet verified**. Live Azure VM identity/Key Vault, Blob, PostgreSQL/AGE and HTTPS/device acceptance remain open. No cloud provisioning or deployment occurred.
+## Sign-in and temporary testing access
 
-References: [Compose production](https://docs.docker.com/compose/how-tos/production/), [VM managed identity](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/tutorial-linux-managed-identities-vm-access), [ManagedIdentityCredential](https://learn.microsoft.com/en-us/python/api/azure-identity/azure.identity.managedidentitycredential?view=azure-python), [Caddy HTTPS](https://caddyserver.com/docs/automatic-https).
+Set `EMAIL_OTP_ENABLED=1`, configure SMTP and keep legacy OIDC variables empty unless deliberately using it. `MUSEUM_CREATOR_EMAILS` is a comma-separated creator allowlist; this is distinct from museum membership. No automatic identity/account merging is performed.
+
+Owner-approved `MUSEUM_OPEN_SIGNUP_UNTIL` is an optional timezone-aware UTC ISO deadline. Until then, any email-verified user may create their own private museum. Missing/malformed/timezone-less/expired values deny this exception. Allowlisted creators still work after expiry; existing memberships continue. The current seven-day deadline is **2027-01-05T14:00:23Z**. Clear the value to close testing early, or explicitly change it to extend testing, then run `up -d --no-build` to recreate the API environment. A plain `restart` does not reload environment settings. Expiry itself requires no restart.
+
+OTP codes expire after five minutes, are browser-bound and single-use, and have bounded attempts and durable resend/email/IP/global limits. Successful login rotates the session/CSRF token and preserves a pending viewer invitation. A signed-in stranger cannot access another museum; viewers need explicit enrollment. Deactivate/revoke memberships separately from ending open creation.
+
+## Fictional showcase
+
+With migrations and native AGE ready, provision only the fixed fictional fixture:
+
+```bash
+docker compose --env-file deploy/vm/.env run --rm --no-deps api python /app/tools/seed_demo.py --with-audio
+```
+
+The first `--with-audio` run makes two real Sarvam synthetic TTS calls. Repeat runs validate/reuse the fixture; omit the flag for text-only seeding. Set `DEMO_ENABLED=1` and recreate the API to show Try the demo. Never publish a family museum by changing demo IDs. Browsing makes no provider calls and permits no edits/invitations/uploads.
+
+## Verification and troubleshooting
+
+Check valid HTTPS and HTTP redirect, `/api/health`, API/UI health, verified-email login/creation, sign-out/replay denial, non-member API/media/graph denial and guest-demo boundaries. Health is liveness, not dependency acceptance. Separately verify private Blob upload/read/delete, runtime AGE, real synthetic provider calls, a full hosted family workflow and physical-device recording/install/QR. Follow [SETUP.md](../../docs/SETUP.md) for test commands.
+
+If startup fails, inspect only safe error codes and configuration; never dump the container environment or print secret-bearing URLs. Key Vault failure requires checking VM identity, scoped RBAC, metadata routing, vault URL/network access and secret validity. A PostgreSQL password error needs credential correction, not an unauthorized shared-server reset. A demo validation error needs the known fixture restored/reseeded, never a family museum repurposed.
+
+Keep originals and private media out of public artifacts. Review provider retention and backup recovery separately from application deletion. Public testing consumes the configured provider/storage budget; load/capacity and full device acceptance remain open in STATUS.

@@ -43,14 +43,18 @@ Next.js and TypeScript (installable web app) · FastAPI · PostgreSQL with Apach
 
 ## Try it
 
-The **guest demo** shows one fictional family museum without an account. It is read-only, uses prewritten accounts and synthetic voices, and makes no AI calls. It is off until the operator [sets it up](docs/SETUP.md#credential-free-fictional-showcase--th-20).
+Open **[thalaimurai.agiliztech.ai](https://thalaimurai.agiliztech.ai)**. Choose **Try the demo** to explore a fictional museum without an account. It is read-only, uses prewritten accounts and labelled synthetic voices, and makes no AI calls while browsing.
+
+For hands-on testing, sign in with an email OTP and create your own private museum. Any verified email may create one until **5 January 2027 at 7:30 PM IST**. After that, creation requires the operator allowlist; existing museum access continues. Signing in never grants access to another family's museum. Use synthetic or consented material for testing.
 
 To run everything locally (Windows, Node 22+, Python 3.12, PostgreSQL), follow the [setup guide](docs/SETUP.md#start-locally-on-windows).
 
-For the prepared Docker UI/API deployment on an Azure D2als_v6 VM with Key Vault secrets, see the [VM deployment runbook](deploy/vm/README.md). PostgreSQL and live cloud acceptance are still pending.
+For production Docker UI/API setup on an Azure D2als_v6 VM with Key Vault, private Blob, Azure PostgreSQL/AGE and email OTP, see the [VM deployment runbook](deploy/vm/README.md). Configuration templates contain no credentials; keep filled `.env`, `.env.kv`, local data and private keys out of Git.
+
+Prerequisites: Node.js 22+, Python 3.12 and an AGE-enabled PostgreSQL database. The [setup guide](docs/SETUP.md#verification) includes API/web tests, TypeScript/build checks and optional live integration checks. Live checks may use provider credits; unit tests use mock providers.
 
 ## Where it stands
 
-A hackathon build, tested locally. Real phone recording and installation, fluent Tamil copy review, a full accessibility review, live sign-in and cloud deployment are still to be checked. Stories are currently written in English.
+A deployed hackathon build with live HTTPS, email OTP, private Blob and native AGE checks. The latest API suite has 177 passing tests. Full hosted private-family end-to-end acceptance, physical-phone recording/installation/private QR, fluent Tamil review, accessibility and load testing remain open. Initial interview languages are Tamil and English; stories are currently written in English. Additional requested languages are deferred until P0 checks pass.
 
 More: [status](docs/STATUS.md) · [requirements](docs/PRD.md) · [architecture](docs/ARCHITECTURE.md)

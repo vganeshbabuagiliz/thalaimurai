@@ -2,16 +2,16 @@
 
 Commands run from the repository root unless a block says otherwise. Project overview: [README](../README.md).
 
-For the pending hosted environment, resource decisions and configuration handoff, see [INFRA_CHECKLIST.md](INFRA_CHECKLIST.md). The local commands below are not a production deployment procedure.
+The hosted app is [thalaimurai.agiliztech.ai](https://thalaimurai.agiliztech.ai). Current verification/remaining checks are in [STATUS.md](STATUS.md). The local commands below are not a production deployment procedure.
 
-The owner-approved D2als_v6 Docker/Key Vault setup is documented in [deploy/vm/README.md](../deploy/vm/README.md). Docker image and live Azure checks remain separate from the native local verification below; PostgreSQL is pending owner confirmation.
+The owner-approved D2als_v6 Docker/Key Vault setup is documented in [deploy/vm/README.md](../deploy/vm/README.md). It covers email OTP, private Blob, Azure PostgreSQL/AGE, Key Vault and the temporary verified-user testing window.
 
 ## Credential-free fictional showcase — TH-20
 
 After local services and native AGE are ready:
 
 ```powershell
-# apps/api: migrate through 0008
+# apps/api: migrate through current head (0009)
 .venv/Scripts/python -m alembic upgrade head
 # repository root: provision the fixed fictional fixture and native graph
 apps/api/.venv/Scripts/python tools/seed_demo.py --with-audio
@@ -19,7 +19,7 @@ apps/api/.venv/Scripts/python tools/seed_demo.py --with-audio
 
 Initial `--with-audio` provisioning makes **two real Bulbul TTS calls** for the fictional scripts. Repeat runs validate and reuse the existing fixture/audio without new TTS calls. Omit the flag for a text-only showcase. Speech is explicitly labelled synthetic; the narrative/claims are prewritten and are not represented as a live 105B/Saaras result. The cover is a generated illustration, not a family photograph.
 
-Set `DEMO_ENABLED=1` in the API environment and restart the API. The welcome page shows **Try the demo**, and `/demo` works without credentials. Keep `DEV_AUTH_ENABLED=0` on a public deployment and use the correct HTTPS `PUBLIC_ORIGIN`. Guest access itself needs no OIDC setup; private family sign-in still requires the managed provider. Do not expose the local development accounts.
+Set `DEMO_ENABLED=1` in the API environment and restart the API. The welcome page shows **Try the demo**, and `/demo` works without credentials. Keep `DEV_AUTH_ENABLED=0` on a public deployment and use the correct HTTPS `PUBLIC_ORIGIN`. Guest access itself needs no OIDC setup; private family sign-in uses email OTP in the current deployment. Do not expose the local development accounts.
 
 Only one fixed, separately seeded fictional museum is accepted. No museum ID environment switch can publish family data. Seed refuses reserved-ID collisions; it copies no existing family content. Demo sessions last 30 minutes, create no user/membership/job and preserve any existing family sign-in. Session expiry/release changes and inactive/disabled demo block every demo resource. Guest exit clears the current browser's demo scope; deliberate fresh entry is allowed. To withdraw the showcase, set `DEMO_ENABLED=0` and restart; the registry's `active` flag/epoch also provide operator-controlled withdrawal/session invalidation. Private authorization is unchanged.
 
@@ -33,7 +33,7 @@ apps/api/.venv/Scripts/python tools/verify_guest_demo.py
 
 This uses real local PostgreSQL/AGE/private Blob storage, forbids provider calls, tests a separate private published sentinel museum and cleans only its own sentinel rows/media. It preserves the fictional showcase and records ignored `.local/guest-demo-verification.json`. Browser and API/unit evidence are recorded in [STATUS.md](STATUS.md). Hands-on guest recording, invitations and curator editing are intentionally outside this read-only showcase.
 
-**Development sign-in is a deliberately hardcoded local test account, not a live identity integration.** It requires `APP_ENV=development`, `DEV_AUTH_ENABLED=1` and an HTTP loopback PUBLIC_ORIGIN; invalid combinations fail startup. Disabling it rejects previously issued development sessions too. Production OIDC remains implemented but provider configuration/live verification is deferred at the owner's request.
+**Development sign-in is a deliberately hardcoded local test account, not a live identity integration.** It requires `APP_ENV=development`, `DEV_AUTH_ENABLED=1` and an HTTP loopback PUBLIC_ORIGIN; invalid combinations fail startup. Disabling it rejects previously issued development sessions too. Email OTP is the deployed sign-in; optional legacy OIDC remains implemented.
 
 ## Start locally on Windows
 
@@ -73,7 +73,7 @@ Observed archive SHA-256 values (reproducibility pins, not a vendor signature):
 - `pgsql17-age.7z`: `1cf685564d3c7b0ae5c6fe55058519175add78050d5509f663c467e8cc138965`
 - `pgsql17-dependencies.7z`: `1e47ef11cb3928498a61e3d077c5d9d748bae7bf690595f2d93ca28245c91df9`
 
-`local_age.py` initializes `.local/postgres-age` on **127.0.0.1:55440**, creates the extensions only in its `thalaimurai_db`, checks vector round-trip behavior, and updates only `DATABASE_URL`/`AGE_ENABLED` in the existing ignored API `.env`. Other settings and Sarvam keys are preserved. Generated admin credentials stay in ignored `.local/age-services.json`. The admin role is a local provisioning convenience, not the production runtime identity. Restart the API after switching. Run `alembic upgrade head` (currently **0008**) on the new database.
+`local_age.py` initializes `.local/postgres-age` on **127.0.0.1:55440**, creates the extensions only in its `thalaimurai_db`, checks vector round-trip behavior, and updates only `DATABASE_URL`/`AGE_ENABLED` in the existing ignored API `.env`. Other settings and Sarvam keys are preserved. Generated admin credentials stay in ignored `.local/age-services.json`. The admin role is a local provisioning convenience, not the production runtime identity. Restart the API after switching. Run `alembic upgrade head` (currently **0009**) on the new database.
 
 To stop only this AGE cluster:
 
@@ -102,7 +102,7 @@ Open **http://127.0.0.1:3000** (match PUBLIC_ORIGIN exactly). Fixed development 
 - Username: `curator@thalaimurai.local`
 - Password: `thalaimurai-dev`
 
-For separate local viewer testing, use `viewer@thalaimurai.local` with the same development password. It initially has no museum membership and must accept a curator-issued viewer invitation. Both identities use the same default-off loopback-only development guards. Managed OIDC remains required for deployment.
+For separate local viewer testing, use `viewer@thalaimurai.local` with the same development password. It initially has no museum membership and must accept a curator-issued viewer invitation. Both identities use the same default-off loopback-only development guards. The deployed app uses email OTP; development accounts are never enabled publicly.
 
 The form pre-fills these values. The signed-in development banner stays visible. An optional synthetic local gallery example can be created with `apps/api/.venv/Scripts/python tools/seed_local.py` from the root.
 
@@ -177,6 +177,6 @@ Curators can confirm **Remove answer** in reviewed answers; contributors retain 
 
 ## Remaining P0 release work
 
-TH-11/12/14 now pass local implementation checks. Physical second-device QR scanning over HTTPS, real phone microphone/camera/native installation, fluent Tamil consent/copy review, full accessibility review, live managed OIDC and real Azure remain release gates. Production AGE packaging and least-privilege provisioning require controlled validation. pgvector is provisioned locally; semantic retrieval stays deferred. No P1 started.
+The cloud deployment, email OTP and runtime AGE/Blob checks have passed. The remaining gates are a full hosted private-family workflow, physical second-device private QR, real phone microphone/camera/PWA installation, fluent Tamil review, accessibility and load testing. See [STATUS.md](STATUS.md) for the exact evidence. Semantic retrieval remains deferred and no P1 work is claimed.
 
-For deployment, use real private Blob configuration, a dedicated least-privilege PostgreSQL role, controlled migrations, HTTPS PUBLIC_ORIGIN, a random session secret and managed OIDC. List the OIDC subject (`sub`) of each account allowed to create a museum in `MUSEUM_CREATOR_SUBJECTS` (comma separated; empty means nobody). The `users` table shows it after first sign-in. Set `DEV_AUTH_ENABLED=0`; do not deploy local-service credentials. Shared server or AGE extension changes require the approvals in ARCHITECTURE.md.
+For production, use the [VM runbook](../deploy/vm/README.md): private Blob, a dedicated PostgreSQL runtime role, controlled migrations, HTTPS PUBLIC_ORIGIN, a stable random session secret and email OTP. Creator allowlisting is separate from membership; the temporary verified-email creation window expires automatically. Keep DEV_AUTH_ENABLED=0 and never deploy local-service credentials. Shared-server changes retain the approval boundaries in ARCHITECTURE.md.

@@ -17,3 +17,11 @@ playwright-report/
 .test-tmp/
 .test-tmp-*/
 .local/
+
+# Private operator key/certificate material.
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa
+id_ed25519
