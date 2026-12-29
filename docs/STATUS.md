@@ -2,6 +2,14 @@
 As of 28 Dec 2026 (IST) | Phase: TH-20 — credential-free fictional guest showcase implemented locally
 Owner: Ganesh Babu V
 
+## TH-01 / TH-11 / TH-13 Azure VM deployment checkpoint — 29 December 2026
+
+Owner authorized creating the selected VM and deploying/testing the app. Created `vm-thalaimurai-prod-ci` (D2als_v6, Ubuntu 24.04, 64 GiB Standard SSD, Central India/MCPP), static IP `20.204.83.250`, web-only inbound rules and DNS `thalaimurai.agiliztech.ai`. Installed Docker/Compose and built both committed-source Linux images successfully. Scoped VM managed identity to Key Vault secret reads and private deployment-artifact reads. Populated required app secrets without placing values in source or image builds.
+
+**Blocked before application startup:** the VM reaches PostgreSQL, but `stepout2play_dbadmin` authentication failed using the ignored local administrator file. No migrations/runtime-role setup completed and no other database was changed. Owner must correct the local credential before deployment can finish. HTTPS, hosted AGE, guest demo and OTP mailbox delivery remain pending; the VM is running and incurring charges. See [deployment checkpoint](../deploy/vm/DEPLOYMENT.md).
+
+Real API container managed-identity/Key Vault loading passed. Private production Blob upload/read/delete passed with synthetic content and cleanup. No email was sent.
+
 ## TH-01 / TH-12 / TH-13 email OTP — 29 December 2026
 
 Owner authorized direct email OTP without Auth0 and dedicated SMTP on the existing email service/domain. Provisioned MCPP-tenant Entra SMTP identity, service-scoped role, SMTP login `thalaimurai-smtp`, sender `thalaimurai@mail.feedback.agiliz.tech`, and username/password secrets in Thalaimurai Key Vault. Initial wrong-tenant new identity/role were removed after correction. Real Entra and TLS SMTP authentication passed; no email sent and no existing SMTP identities altered.
