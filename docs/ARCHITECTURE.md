@@ -4,6 +4,10 @@ Version 1.0 | Owner-approved 24 December 2026 (IST) | Implementation record upda
 Product owner: Ganesh Babu V | Sarvam Year-End Hackathon: Call Family More
 Tagline: Every object has a story.
 
+## ADR-12 — Owner-approved app-owned email OTP, 29 December 2026
+
+Owner explicitly replaced the managed OIDC/Auth0 dependency with email OTP implemented by Thalaimurai, using the existing ACS email service/domain and a dedicated SMTP identity. This supersedes ADR-04's identity-provider choice for the current deployment. Existing membership, invitation, consent and server-revocable session boundaries remain mandatory. No automatic linking to existing OIDC users or membership is introduced. See [EMAIL_OTP.md](../deploy/vm/EMAIL_OTP.md) for provisioning, protected credentials, durable challenge/rate limits, migration and verification limits. Legacy optional OIDC code is retained for backwards compatibility, not required for this deployment.
+
 ## ADR-11 — Owner-approved VM Docker preparation, 28 December 2026
 
 The owner selected **Standard_D2als_v6 (2 vCPU / 4 GiB RAM)** and authorized Docker UI/API packaging with Key Vault integration. This supersedes the Container Apps hosting preference for the initial release. It authorizes preparation of the repository, not VM/resource creation, public deployment, shared-server changes or publication. PostgreSQL remains external and pending owner confirmation; native AGE, private Blob, OIDC, same-origin HTTPS and P0 privacy/release gates remain unchanged.

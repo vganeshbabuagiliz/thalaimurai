@@ -48,6 +48,8 @@ The owner approved a credential-free **Try the demo** option because judges may 
 The showcase contains a generated lamp illustration, prewritten fictional accounts with an unresolved year, a scripted story and genuine native AGE evidence traversal. Optional audio consists of explicitly labelled synthetic readings of the fictional scripts; it is not recorded family testimony or evidence of live story generation. Guest browsing makes no model calls and permits no uploads, invitations, editing, approval or deletion. A signed 30-minute demo scope, default-off configuration, fixture/source validation and media integrity checks protect the boundary. Existing managed sign-in, memberships and authorized QR access remain mandatory for private family museums. Hands-on guest recording and a curator sandbox are not included in this approval.
 
 ## 9. Provisional technical approach
+
+Owner update, 29 December (ADR-12): initial release sign-in uses app-owned email OTP with the existing ACS service/domain and dedicated SMTP credentials in Key Vault, replacing the managed OIDC/Auth0 requirement. Museum membership and curator allowlisting remain enforced separately; no automatic account linking is included.
 The approved architecture v1.0 supersedes the initial provisional approach: Next.js/TypeScript PWA, FastAPI, PostgreSQL with Apache AGE native graph and pgvector provisioning when feasible, private Azure Blob Storage, managed OIDC and same-origin HTTPS. Relational tables remain canonical for provenance and authorization; AGE projects source-linked claims. Semantic search/GraphRAG is deferred. No Redis/Celery in the initial release. See ARCHITECTURE.md for approved ADRs and infrastructure change boundaries.
 
 ## 10. Open decisions

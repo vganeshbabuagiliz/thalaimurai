@@ -26,6 +26,8 @@ Docker containers share the VM trust boundary; managed identity is not a per-con
 
 ## Key Vault secret contract
 
+Current authentication is app-owned email OTP, not Auth0 (ADR-12). The dedicated SMTP credentials are already in Key Vault. Read [EMAIL_OTP.md](EMAIL_OTP.md) for migration 0009, curator email allowlist, SMTP identity and end-to-end acceptance; earlier OIDC instructions below apply only to the retained optional legacy mode.
+
 Separate cloud test/production storage accounts and private containers are now provisioned; names, verification and credential handoff are recorded in [BLOB_STORAGE.md](BLOB_STORAGE.md). Authenticated application checks remain pending.
 
 Azure PostgreSQL Flexible Server uses `AGE_PRELOADED=1` in the deployment configuration. Graph sessions skip `LOAD 'age'` while retaining transaction-local search path and query timeout. Local/self-hosted installations retain the default `AGE_PRELOADED=0` connection loading. Set 0 explicitly only for a host that requires session loading; there is no automatic retry/fallback to LOAD after an Azure failure.

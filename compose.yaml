@@ -23,6 +23,10 @@ services:
       DEV_AUTH_ENABLED: "0"
       AGE_ENABLED: "1"
       AGE_PRELOADED: ${AGE_PRELOADED:-1}
+      EMAIL_OTP_ENABLED: ${EMAIL_OTP_ENABLED:-1}
+      SMTP_HOST: smtp.azurecomm.net
+      SMTP_FROM: thalaimurai@mail.feedback.agiliz.tech
+      MUSEUM_CREATOR_EMAILS: ${MUSEUM_CREATOR_EMAILS:-}
       PUBLIC_ORIGIN: https://${PUBLIC_HOST:?Set PUBLIC_HOST in deploy/vm/.env}
       KEY_VAULT_URL: ${KEY_VAULT_URL:?Set KEY_VAULT_URL in deploy/vm/.env}
       KEY_VAULT_SECRET_PREFIX: ${KEY_VAULT_SECRET_PREFIX:-thalaimurai}

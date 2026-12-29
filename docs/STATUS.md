@@ -2,6 +2,12 @@
 As of 28 Dec 2026 (IST) | Phase: TH-20 — credential-free fictional guest showcase implemented locally
 Owner: Ganesh Babu V
 
+## TH-01 / TH-12 / TH-13 email OTP — 29 December 2026
+
+Owner authorized direct email OTP without Auth0 and dedicated SMTP on the existing email service/domain. Provisioned MCPP-tenant Entra SMTP identity, service-scoped role, SMTP login `thalaimurai-smtp`, sender `thalaimurai@mail.feedback.agiliz.tech`, and username/password secrets in Thalaimurai Key Vault. Initial wrong-tenant new identity/role were removed after correction. Real Entra and TLS SMTP authentication passed; no email sent and no existing SMTP identities altered.
+
+Implemented browser-bound single-use five-minute codes, durable send/verification limits, keyed hashes, safe SMTP failure handling, session/CSRF rotation, viewer-invitation preservation and curator email allowlist. Added welcome/join forms, migration 0009, Compose/Key Vault settings and ADR-12. No cloud database migration/deployment performed. Full API **172 passed**, web **39 passed**, TypeScript/production build and Compose validation passed. Hosted concurrency, mailbox delivery and actual device acceptance remain open. Runbook: [EMAIL_OTP.md](../deploy/vm/EMAIL_OTP.md). Operator must configure MUSEUM_CREATOR_EMAILS before creating a museum.
+
 ## TH-02 / TH-06 / TH-14 private cloud Blob provisioning — 29 December 2026
 
 Owner authorized separate local-testing and production accounts in MCPP. Created `stthalaimuraitest5697` in new `rg-thalaimurai-test-ci`, and `stthalaimuraiprod5697` in existing `rg-thalaimurai-prod-ci`, both Central India/StorageV2/Standard_LRS/Hot. HTTPS required, TLS1.2 minimum, anonymous Blob access disabled at account level. Each has a private `thalaimurai-private` container. Live anonymous requests to both returned 409 PublicAccessNotPermitted. No account keys read, secret values stored or blobs uploaded; authenticated app acceptance remains pending. Existing local Azurite/configuration and other resources were unchanged. Details: [BLOB_STORAGE.md](../deploy/vm/BLOB_STORAGE.md).

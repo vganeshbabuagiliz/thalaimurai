@@ -81,6 +81,19 @@ def test_oidc_is_loaded_only_when_configured_and_prefix_identity_are_used(vault)
     assert vault.clients == [identity]
 
 
+def test_email_smtp_credentials_are_required_from_vault(vault):
+    env = configuration(EMAIL_OTP_ENABLED="1", SMTP_HOST="smtp.azurecomm.net",
+                        SMTP_FROM="login@example.test", SMTP_PASSWORD="stale")
+    before = dict(env)
+    with pytest.raises(startup.ContainerStartupError):
+        startup.load_secrets(env)
+    assert env == before
+    vault.values.update({"thalaimurai-smtp-username": "smtp-user",
+                         "thalaimurai-smtp-password": "smtp-password"})
+    startup.load_secrets(env)
+    assert env["SMTP_USERNAME"] == "smtp-user" and env["SMTP_PASSWORD"] == "smtp-password"
+
+
 @pytest.mark.parametrize("missing", list(startup.SECRET_SUFFIXES.values()) + ["oidc-client-secret"])
 def test_missing_secret_never_falls_back_or_updates_any_environment(vault, missing):
     env = configuration(OIDC_DISCOVERY_URL="https://identity.example.test/metadata",

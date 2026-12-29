@@ -76,6 +76,12 @@ def _configuration(env):
         except ValueError:
             raise ContainerStartupError("container_configuration_invalid") from None
     mapping = dict(SECRET_SUFFIXES)
+    if env.get("EMAIL_OTP_ENABLED", "0") not in ("0", "1"):
+        raise ContainerStartupError("container_configuration_invalid")
+    if env.get("EMAIL_OTP_ENABLED") == "1":
+        if not env.get("SMTP_HOST") or not env.get("SMTP_FROM"):
+            raise ContainerStartupError("container_configuration_invalid")
+        mapping.update(SMTP_USERNAME="smtp-username", SMTP_PASSWORD="smtp-password")
     if discovery:
         mapping["OIDC_CLIENT_SECRET"] = "oidc-client-secret"
     return vault_url, prefix, client_id, origin, mapping

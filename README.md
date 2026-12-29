@@ -39,7 +39,7 @@ Family members you invite can read the story, play the original recordings, expl
 
 ## Built with
 
-Next.js and TypeScript (installable web app) · FastAPI · PostgreSQL with Apache AGE (evidence graph) · private Azure Blob Storage · OpenID Connect sign-in
+Next.js and TypeScript (installable web app) · FastAPI · PostgreSQL with Apache AGE (evidence graph) · private Azure Blob Storage · email OTP sign-in
 
 ## Try it
 
