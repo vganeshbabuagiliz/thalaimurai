@@ -2,6 +2,28 @@
 As of 28 Dec 2026 (IST) | Phase: TH-20 — credential-free fictional guest showcase implemented locally
 Owner: Ganesh Babu V
 
+## TH-11 Azure preloaded AGE compatibility — 29 December 2026
+
+Verification: full API suite **161 passed**, one upstream deprecation warning; production Compose configuration validation passed. No live Azure database connection or deployment claimed.
+
+Owner reported AGE installed in thalaimurai_db and requested skipping LOAD for Azure Flexible Server. Added AGE_PRELOADED=1 for Azure Compose deployment; local/self-hosted defaults remain 0. Graph sessions retain transaction-local search_path and statement timeout in either mode, reject invalid flags and never retry a failed Azure session with LOAD. Added focused connection-mode regressions. Live Azure app-role traversal remains unverified because the earlier SQL network connection timed out; owner-reported extension installation is distinguished from application verification.
+
+## SQL AGE install attempt after credential handoff — 29 December 2026
+
+Owner supplied the ignored local administrator credential and authorized installing AGE only in thalaimurai_db. The scoped TLS connection timed out before authentication, so CREATE EXTENSION and the synthetic graph probe were not executed. Shared server remains Ready with public networking enabled; existing firewall rules were inspected without change. No password reset, firewall change or other database modification occurred. SQL network reachability is the remaining prerequisite for installation; credential correctness has not been established by this timeout.
+
+## Approved shared AGE enablement — 29 December 2026
+
+Owner explicitly approved adding AGE and restarting `stepout2play-db`, preserving existing settings and installing only in `thalaimurai_db`. Dedicated database creation succeeded. azure.extensions changed from empty to `age`; shared_preload_libraries changed from `pg_cron,pg_stat_statements` to `pg_cron,pg_stat_statements,age`. Restart completed and server returned Ready. SQL CREATE EXTENSION is still pending an authorized administrator connection; no database administrator password was available in the configured project inputs, and local TCP connectivity to port 5432 timed out. Blank ignored `.local/postgres-admin.env` prepared for the owner; no password reset or firewall change made.
+
+## Shared PostgreSQL provisioning checkpoint — 29 December 2026
+
+Owner requested a dedicated database and AGE on the existing MCPP server. Identified `stepout2play-db` in `mcpp-purchase`, PostgreSQL 18. AGE is available in both parameter allowlists, but azure.extensions is empty and shared_preload_libraries is `pg_cron,pg_stat_statements`; no restart is pending. Database creation requested for `thalaimurai_db`. AGE server parameter changes/restart await explicit shared-server maintenance approval. Existing databases and server settings were not changed by the inspection.
+
+## Key Vault and AGE instructions — 29 December 2026
+
+Created dedicated `rg-thalaimurai-prod-ci` and Standard RBAC `kv-thalaimurai-prod` in MCPP/Central India under owner authorization. Vault-scoped Secrets Officer granted to current operator; live metadata listing succeeded with zero secrets. Repeatable uploader and blank ignored `.env.kv` prepared; ten fake-CLI tests passed and blank-file offline validation passed. See [Key Vault instructions](../deploy/vm/KEY_VAULT.md). Azure Flexible Server AGE commands are in [AZURE_POSTGRES_AGE.md](AZURE_POSTGRES_AGE.md); not executed. Current graph connection LOAD behavior requires Azure compatibility adjustment before hosted acceptance. PostgreSQL, VM, storage and DNS remain unchanged.
+
 ## TH-13 / P0 deployment preparation — Docker VM and Key Vault, 28 December 2026
 
 - Owner selected D2als_v6 (2 vCPU / 4 GiB) and authorized UI/API Docker plus Key Vault integration; ADR-11 supersedes the Container Apps preference. PostgreSQL is external and pending the owner's confirmation. No VM/vault/storage/DNS/registry was provisioned and no deployment/push was performed.

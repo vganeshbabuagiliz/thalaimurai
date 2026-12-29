@@ -1,6 +1,9 @@
 .env
 .env.*
 !.env.example
+# Filled Key Vault upload inputs and any local backups must never be committed.
+.env.kv
+.env.kv.*
 .venv/
 node_modules/
 .next/

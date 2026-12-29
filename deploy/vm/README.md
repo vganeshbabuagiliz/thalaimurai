@@ -26,6 +26,12 @@ Docker containers share the VM trust boundary; managed identity is not a per-con
 
 ## Key Vault secret contract
 
+Azure PostgreSQL Flexible Server uses `AGE_PRELOADED=1` in the deployment configuration. Graph sessions skip `LOAD 'age'` while retaining transaction-local search path and query timeout. Local/self-hosted installations retain the default `AGE_PRELOADED=0` connection loading. Set 0 explicitly only for a host that requires session loading; there is no automatic retry/fallback to LOAD after an Azure failure.
+
+Azure PostgreSQL Flexible Server uses `AGE_PRELOADED=1` in the deployment configuration. Graph sessions skip `LOAD 'age'` while retaining transaction-local search path and query timeout. Local/self-hosted installations retain the default `AGE_PRELOADED=0` connection loading. Set 0 explicitly only for a host that requires session loading; there is no automatic retry/fallback to LOAD after an Azure failure.
+
+The production vault was created on 29 December 2026: `kv-thalaimurai-prod` in `rg-thalaimurai-prod-ci`, Central India/MCPP. The blank ignored `.env.kv`, repeatable uploader commands and exact provisioning record are in [KEY_VAULT.md](KEY_VAULT.md). Fill and run the uploader as values become available; the vault is currently empty. VM identity access and PostgreSQL remain pending.
+
 Default prefix is `thalaimurai`, configurable through `KEY_VAULT_SECRET_PREFIX`:
 
 | Secret name | API variable | Value |
